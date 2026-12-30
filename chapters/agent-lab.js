@@ -75,7 +75,15 @@
   const pick=(label,options,start=0)=>({label,options,start})
   const many=(label,options,start=[])=>({label,options,start,multiple:true})
   const range=(label,min,max,start,unit='')=>({label,min,max,start,unit})
-  const moves=(label,options,start,update)=>({label,options,start,update})
+  const moves=(label,options,start,update,disabled)=>({label,options,start,update,disabled})
+  // 一次前进一步，或排一串操作再撤回。边界处停用按钮，保留另一个方向。
+  const steps=(label,options,last)=>moves(label,options,0,
+    (v,j)=>j?v-1:v+1,(v,j)=>j?v===0:v===last)
+  const sequence=(label,options,limit,unique=false)=>{
+    const undo=options.length-1
+    return moves(label,options,[],(v,j)=>j===undo?v.slice(0,-1):[...v,j],
+      (v,j)=>j===undo?!v.length:v.length===limit||(unique&&v.includes(j)))
+  }
   function controls(c,i){
     // 长时间轴的相邻秒可能落在同一个触屏像素，给手指一个精确的单步入口。
     const fine=!c.options && c.max-c.min>100
@@ -105,6 +113,11 @@
               input.value=v
               input.setAttribute('aria-valuetext',v+c.unit)
               group.querySelector('output').textContent=v+c.unit
+              group.querySelectorAll('[data-ag-step]').forEach(b=>{
+                b.disabled=Number(b.dataset.agStep)<0?v===c.min:v===c.max
+              })
+            }else if(c.disabled){
+              group.querySelectorAll('button').forEach((b,j)=>{b.disabled=c.disabled(v,j)})
             }else if(!c.update){
               group.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',c.multiple?v.includes(j):j===v))
             }
@@ -139,5 +152,5 @@
       }
     }
   }
-  window.agentLab={refs,quiz,plate,ink,blue,gold,mint,pink,lilac,paper,cover,eyes,star,svg,box,txt,arrow,fork,pair,track,slip,duo,route,bars,pick,many,range,moves,lab}
+  window.agentLab={refs,quiz,plate,ink,blue,gold,mint,pink,lilac,paper,cover,eyes,star,svg,box,txt,arrow,fork,pair,track,slip,duo,route,bars,pick,many,range,moves,steps,sequence,lab}
 })()

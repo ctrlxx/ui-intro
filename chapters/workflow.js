@@ -1,6 +1,6 @@
 // 系统篇 · 从收到一本书，到下一个人能借
 (() => {
-const {lab,pick,many,moves,slip,duo,route,quiz,refs,plate,pair,fork,track,
+const {lab,pick,many,steps,sequence,slip,duo,route,quiz,refs,plate,pair,fork,track,
   svg,box,txt,arrow,cover,eyes,star,ink,blue,mint,gold,pink,paper,lilac}=window.agentLab
 const art=cover('装着漂流书的薄荷绿推车',`
  <g transform="rotate(-9 78 79)">
@@ -21,7 +21,7 @@ const flow={
   title:'书进了箱子，怎么还借不到？',
   intro:'走廊新添了一只图书漂流箱。小满把《云朵旅行》放进去了，阿禾在目录里却找不到它。请排一排值日生的四步，让每个看见“可借”的人都能摸到书。',
   ...lab('漂流站的第一条路线','刚收到一本书。先验书，给它编号，再按编号上架，最后开放借阅。',[
-    moves('按你想做的先后点选',['上架','开放借阅','验书','编号','退回一步'],[],(v,j)=>j===4?v.slice(0,-1):v.includes(j)?v:[...v,j])
+    sequence('按你想做的先后点选',['上架','开放借阅','验书','编号','退回一步'],4,true)
   ],v=>{
     const names=['上架','开放借阅','验书','编号']
     const bad=v.findIndex((n,i)=>n!==[2,3,0,1][i])
@@ -55,7 +55,7 @@ const shelves={
   title:'书换了架，三张纸改哪张？',
   intro:'27 号书被移到 B 架。箱底还留着写了 A 架的接收单，墙上印着昨天的推荐卡。小满拿起橡皮擦，停住了。哪张纸要留下原样？',
   ...lab('三层资料架','原单记的是昨天。今天搬书的人签了一张新单，写着“27 号迁到 B 架”。',[
-    moves('按顺序更新',['抹掉昨天的 A','登记搬迁单','按现表重印','撤回'],[],(s,j)=>j===3?s.slice(0,-1):s.length<10?[...s,j]:s)
+    sequence('按顺序更新',['抹掉昨天的 A','登记搬迁单','按现表重印','撤回'],10)
   ],history=>{
     let old='A',now='A',card='A'
     for(const j of history){if(j===0)old='？';if(j===1)now='B';if(j===2)card=now}
@@ -185,7 +185,7 @@ const retry={
   intro:'阿禾把 27 号书放回箱子。还书机已经登记，回条却没打印出来。小满又按了一次按钮。糟了，目录上怎么会有两本《云朵旅行》？',
   ...lab('卡住的回条机','从可借 0 本开始。箱里确实只有 1 本。第一次办理成功，但回条丢了。',[
     pick('重复请求怎样处理',['每来一次就加一','核对同一笔归还号']),
-    moves('模拟同一笔 R17',['按下还书键','退一步'],0,(n,j)=>Math.max(0,Math.min(5,n+(j?-1:1))))
+    steps('模拟同一笔 R17',['按下还书键','退一步'],5)
   ],(guard,n)=>{
     const count=guard?Math.min(1,n):n
     return [svg('箱中一本书，登记可借 '+count+' 本',box(8,10,95,100,blue)+txt(55,34,'箱中实物')+box(34,48,42,49,gold,4)+txt(55,77,'27')+

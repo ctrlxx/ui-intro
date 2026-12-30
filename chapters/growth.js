@@ -1,6 +1,6 @@
 // 进化篇 · 学会把经验变成别人也能验证的标准
 (() => {
-const {lab,pick,many,moves,range,slip,duo,route,bars,quiz,refs,plate,pair,fork,track,
+const {lab,pick,many,steps,range,slip,duo,route,bars,quiz,refs,plate,pair,fork,track,
   svg,box,txt,arrow,cover,eyes,star,ink,blue,mint,gold,pink,paper,lilac}=window.agentLab
 const art=cover('一只戴红发带、迈开脚步的秒表',`
   <path d="M62 115q-17 30-36 9l-7 11q28 29 58-10m14-3 11 24h32q2-13-23-12l-6-17" fill="${blue}"/>
@@ -78,7 +78,7 @@ const pilot={
   intro:'离打印还有半天。阿禾拿硬纸板做了两个箭头，请小满扮演抱着书包的家长。小满一转弯就看到了“看台在右边”。这时才看见，还来得及吗？',
   ...lab('沿着走廊走三步','先选牌子的位置。模拟访客每走一步才能读到所在位置的牌，走到岔口就要决定。',[
     pick('把牌贴在',['分岔前','岔路口','转弯后'],2),
-    moves('移动访客',['走一步','回一步'],0,(v,j)=>Math.max(0,Math.min(2,v+(j?-1:1))))
+    steps('移动访客',['走一步','回一步'],2)
   ],(sign,n)=>[
     svg('三个位置分别为分岔前、岔路口、转弯后，访客在第 '+(n+1)+' 个位置',
       '<path d="M38 72H282" stroke="#eedcb0" stroke-width="17"/><path d="M160 72v28" stroke="#eedcb0" stroke-width="17"/>'+

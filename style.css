@@ -358,6 +358,7 @@ dialog::backdrop{background:#16172366}
   .search{width:38px;padding:0;justify-content:center;background:none;border:none}
   .search span,.search kbd{display:none}
   .volumes{gap:16px}.volume p{font-size:14px}.volume strong{font-size:14px}
+  .volume small{gap:8px}.volume small span+span{padding-left:8px}
 }
 @media(max-width:740px){
   .topbar{gap:16px}.topbar nav{font-size:14px;gap:15px}.tools{gap:9px}
@@ -388,8 +389,10 @@ dialog::backdrop{background:#16172366}
   .hero .picture{width:38%;top:44%}
   .hero .lead p{max-width:64%;font-size:14px}
 }
+@media(max-width:374px),(min-width:661px) and (max-width:760px){
+  .volume small{font-size:11px;margin-right:-10%}
+}
 @media(max-width:374px){
-  .volume small{font-size:11px;gap:8px;margin-right:-10%}.volume small span+span{padding-left:8px}.volume p{font-size:13px}
   .hero .lead p{font-size:12px}
   .filters.topics button{padding-inline:10px}
 }

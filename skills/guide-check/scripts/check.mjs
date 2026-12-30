@@ -1,7 +1,7 @@
 // 项目脚本会在 Node 中执行。仅检查可信源文件，不联网，不安装依赖。
 import { readFileSync, statSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { Script } from 'node:vm'
+import { Script, createContext } from 'node:vm'
 import { bundle, output, loadBook, outline, searchIndex } from '../../../build.mjs'
 
 const root = new URL('../../../', import.meta.url)
@@ -40,6 +40,25 @@ function checkLesson(item,id) {
 // 按冷启动路由估算原始字节。首页选一张封面，全书目录用整张拼图，不重复计数。
 const bytes = name => statSync(new URL(name,root)).size
 const size = n => (n/1024).toFixed(1)+' KiB'
+
+// 逐章模拟从深链接进入。离线版一次执行全书，可能掩盖网页漏掉的依赖。
+function checkOutline(book,manifest){
+  const outlineWindow={}
+  new Script(manifest,{filename:'outline.js'}).runInNewContext({window:outlineWindow},{timeout:3000})
+  requireThat(outlineWindow.chapters.length===book.chapters.length,'网页目录章数不符')
+  for(const [i,row] of outlineWindow.chapters.entries()){
+    const ch=book.chapters[i]
+    requireThat(['key','n','topic','part','title'].every(k=>row[k]===ch[k]),'网页目录与书稿不符 · '+ch.key)
+    const window={book:{},addChapter({key,lessons}){window.book[key]=lessons}}
+    const context=createContext({window,document:{createElement:()=>({}),head:{appendChild(){}}}})
+    for(const src of row.scripts) new Script(read(src),{filename:src}).runInContext(context,{timeout:3000})
+    const items=window.book[row.key]
+    requireThat(items?.length===ch.lessons.length && items.length===row.lessons.length &&
+      items.every((l,j)=>l.title===row.lessons[j].title && l.quiz.answer===row.lessons[j].quiz.answer &&
+        typeof l.mount==='function' && l.plate),'按需加载缺少正文、题目或图解 · '+row.key)
+  }
+}
+
 function checkResources(index,book,manifest){
   const initial=index.replace(/<template id="book-sources">[\s\S]*?<\/template>/,'')
   const startup=[...initial.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
@@ -48,7 +67,7 @@ function checkResources(index,book,manifest){
   const styles=[...initial.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1])
   const app=read('app.js')
   new Script(app,{filename:'app.js'})
-  new Script(manifest,{filename:'outline.js'})
+  checkOutline(book,manifest)
   const shell=[initial,app,manifest,...styles.map(read)].join('\n')
   const media=source=>new Set([...source.matchAll(/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:svg|png|jpe?g|webp)\b/gi)].map(m=>m[0]))
   const all=[shell,...[...book.files].map(read)].join('\n')

@@ -1,6 +1,6 @@
 // 认知篇 · 一次借镜，六种判断
 (() => {
-const {lab, pick, many, moves, range, slip, duo, route, quiz, refs, plate, pair, fork, track,
+const {lab, pick, many, steps, range, slip, duo, route, quiz, refs, plate, pair, fork, track,
        svg, box, txt, arrow, cover, eyes, star, ink, blue, mint, gold, pink, paper} = window.agentLab
 const art=cover('背着望远镜、拿着借条的小机器人',`
   <path d="M45 116l-5 21h24l4-21m25 0 5 21h23l-7-24" fill="${blue}"/>
@@ -40,7 +40,7 @@ const borrow={
   title:'说“借好了”，借条在哪儿？',
   intro:'还记得星光天文馆吗？周六，小满和阿禾又来了。这回要借一架望远镜。小满的屏幕上跳出“借好了”，阿禾却在库房的本子上找不到他们。你能让本子多出一行吗？',
   ...lab('星光天文馆 · 借镜窗口','任务是替天文社借 1 架蓝镜。黄色是下一步，打勾的是做过的事。',[
-    moves('翻看办理过程',['下一步','退一步'],0,(v,j)=>Math.min(4,Math.max(0,v+(j?-1:1))))
+    steps('翻看办理过程',['下一步','退一步'],4)
   ],n=>[
     receipt(n)+route(['回话','查库存','交借单','查回执'],n)+
     duo(slip('助手这边',['“我去借一架。”','“借好了！”','查到蓝镜 B2 可借。','提交 B2，收到编号 17。','按 17 查到天文社的借条。'][n]),

@@ -1,6 +1,6 @@
 // 技法篇 · 给星星面包房写一份能验收的任务
 (() => {
-const {lab,pick,many,range,moves,slip,duo,route,quiz,refs,plate,pair,fork,track,
+const {lab,pick,many,range,sequence,slip,duo,route,quiz,refs,plate,pair,fork,track,
   svg,box,txt,arrow,cover,eyes,star,ink,blue,mint,gold,pink,paper,lilac}=window.agentLab
 const art=cover('一张戴着羊角面包帽的任务单和铅笔',`
  <g transform="rotate(-9 78 77)">
@@ -65,7 +65,7 @@ const clarify={
   title:'如果只能问一次，先问什么？',
   intro:'试吃会还剩十分钟就要贴通知了。两张纸，一张写“老店”，一张写“新店”，连门都不在同一条街。店长正在揉面，一次只能答一句。你先问颜色，还是先问地址？',
   ...lab('揉面台边的三次提问','每问一次，店长就答一句。试着用最少的问题写出店名和门牌。',[
-    moves('轮到你提问',['粉笔什么色？','在哪家店？','门牌几号？','撤回上次'],[],(history,j)=>j===3?history.slice(0,-1):history.length<3?[...history,j]:history)
+    sequence('轮到你提问',['粉笔什么色？','在哪家店？','门牌几号？','撤回上次'],3)
   ],v=>{
     const place=v.indexOf(1), number=v.findIndex((x,i)=>x===2&&place>=0&&i>place)
     return [doors(place>=0,number>=0,v.includes(0))+slip('店长的回答 · '+v.length+' / 3',...(!v.length?['还没问过。']:v.map((j,i)=>(i+1)+'　'+(j===0?'黄色。':j===1?'新店，风车路。':place>=0&&i>place?'新店是 8 号。':'你问的是哪一家？'))))+

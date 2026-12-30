@@ -368,6 +368,7 @@ dialog::backdrop{background:#16172366}
   .search{width:38px;padding:0;justify-content:center;background:none;border:none}
   .search span,.search kbd{display:none}
   .volumes{gap:16px}.volume p{font-size:14px}.volume strong{font-size:14px}
+  .volume small{gap:8px}.volume small span+span{padding-left:8px}
 }
 @media(max-width:740px){
   .topbar{gap:16px}.topbar nav{font-size:14px;gap:15px}.tools{gap:9px}
@@ -398,8 +399,10 @@ dialog::backdrop{background:#16172366}
   .hero .picture{width:38%;top:44%}
   .hero .lead p{max-width:64%;font-size:14px}
 }
+@media(max-width:374px),(min-width:661px) and (max-width:760px){
+  .volume small{font-size:11px;margin-right:-10%}
+}
 @media(max-width:374px){
-  .volume small{font-size:11px;gap:8px;margin-right:-10%}.volume small span+span{padding-left:8px}.volume p{font-size:13px}
   .hero .lead p{font-size:12px}
   .filters.topics button{padding-inline:10px}
 }
@@ -586,10 +589,11 @@ dialog::backdrop{background:#16172366}
 .ag-lab fieldset{padding:0;border:none;margin:0;display:flex;gap:7px;flex-wrap:wrap;min-width:0}
 .ag-lab legend{font-size:14px;color:#494942;font-weight:600;padding:0 0 5px}
 .ag-lab button{border:1.5px solid;border-radius:16px;min-height:44px;font-size:14px;line-height:1.45;padding:7px 13px;background:white;font-weight:650}
-.ag-lab button:hover{box-shadow:1px 2px #1d2122}
+.ag-lab button:enabled:hover{box-shadow:1px 2px #1d2122}
 .ag-lab button[aria-pressed=true]{color:white;background:#234bcf;border-color:#142d86}
 .ag-lab button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
-.ag-lab button:not([aria-pressed]):not(.ag-reset){background:#ffe37d}
+.ag-lab button:enabled:not([aria-pressed]):not(.ag-reset){background:#ffe37d}
+.ag-lab button:disabled{cursor:not-allowed;color:#5a5a55;border-color:#b9b9ad;background:#f1f0e9}
 .ag-lab label{display:flex;width:100%;gap:12px;align-items:center;min-height:44px}
 .ag-lab input{flex:1;min-width:0;margin:0;height:32px;accent-color:var(--blue)}
 .ag-lab output{font-weight:750;min-width:4em;text-align:right}
@@ -609,7 +613,6 @@ dialog::backdrop{background:#16172366}
 .ag-maker .ag-slip div{white-space:pre-wrap}
 .ag-maker .ag-foot{margin-block:14px}
 .ag-maker .ag-keep{width:100%}
-.ag-maker .ag-keep:disabled{cursor:not-allowed;color:#5a5a55;border-color:#b9b9ad;background:#f1f0e9!important;box-shadow:none}
 .ag-maker .ag-keep:enabled{color:white;background:#234bcf!important}
 
 .ag-chalk{position:relative;text-align:center;color:#fffce5;background:#24423d;border:7px solid #eca763;border-radius:8px;outline:1.5px solid #1d2122;box-shadow:inset 0 0 0 1.5px #1d2122;min-height:92px;display:grid;place-content:center;line-height:1.75;padding:12px 8px 20px;font-size:clamp(15px,2vw,19px);font-weight:650;text-wrap:balance}
@@ -3562,7 +3565,15 @@ window.terms = [
   const pick=(label,options,start=0)=>({label,options,start})
   const many=(label,options,start=[])=>({label,options,start,multiple:true})
   const range=(label,min,max,start,unit='')=>({label,min,max,start,unit})
-  const moves=(label,options,start,update)=>({label,options,start,update})
+  const moves=(label,options,start,update,disabled)=>({label,options,start,update,disabled})
+  // 一次前进一步，或排一串操作再撤回。边界处停用按钮，保留另一个方向。
+  const steps=(label,options,last)=>moves(label,options,0,
+    (v,j)=>j?v-1:v+1,(v,j)=>j?v===0:v===last)
+  const sequence=(label,options,limit,unique=false)=>{
+    const undo=options.length-1
+    return moves(label,options,[],(v,j)=>j===undo?v.slice(0,-1):[...v,j],
+      (v,j)=>j===undo?!v.length:v.length===limit||(unique&&v.includes(j)))
+  }
   function controls(c,i){
     // 长时间轴的相邻秒可能落在同一个触屏像素，给手指一个精确的单步入口。
     const fine=!c.options && c.max-c.min>100
@@ -3592,6 +3603,11 @@ window.terms = [
               input.value=v
               input.setAttribute('aria-valuetext',v+c.unit)
               group.querySelector('output').textContent=v+c.unit
+              group.querySelectorAll('[data-ag-step]').forEach(b=>{
+                b.disabled=Number(b.dataset.agStep)<0?v===c.min:v===c.max
+              })
+            }else if(c.disabled){
+              group.querySelectorAll('button').forEach((b,j)=>{b.disabled=c.disabled(v,j)})
             }else if(!c.update){
               group.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',c.multiple?v.includes(j):j===v))
             }
@@ -3626,7 +3642,7 @@ window.terms = [
       }
     }
   }
-  window.agentLab={refs,quiz,plate,ink,blue,gold,mint,pink,lilac,paper,cover,eyes,star,svg,box,txt,arrow,fork,pair,track,slip,duo,route,bars,pick,many,range,moves,lab}
+  window.agentLab={refs,quiz,plate,ink,blue,gold,mint,pink,lilac,paper,cover,eyes,star,svg,box,txt,arrow,fork,pair,track,slip,duo,route,bars,pick,many,range,moves,steps,sequence,lab}
 })()
 
 </script>
@@ -4647,7 +4663,7 @@ window.addChapter({
     <script>
 // 认知篇 · 一次借镜，六种判断
 (() => {
-const {lab, pick, many, moves, range, slip, duo, route, quiz, refs, plate, pair, fork, track,
+const {lab, pick, many, steps, range, slip, duo, route, quiz, refs, plate, pair, fork, track,
        svg, box, txt, arrow, cover, eyes, star, ink, blue, mint, gold, pink, paper} = window.agentLab
 const art=cover('背着望远镜、拿着借条的小机器人',`
   <path d="M45 116l-5 21h24l4-21m25 0 5 21h23l-7-24" fill="${blue}"/>
@@ -4687,7 +4703,7 @@ const borrow={
   title:'说“借好了”，借条在哪儿？',
   intro:'还记得星光天文馆吗？周六，小满和阿禾又来了。这回要借一架望远镜。小满的屏幕上跳出“借好了”，阿禾却在库房的本子上找不到他们。你能让本子多出一行吗？',
   ...lab('星光天文馆 · 借镜窗口','任务是替天文社借 1 架蓝镜。黄色是下一步，打勾的是做过的事。',[
-    moves('翻看办理过程',['下一步','退一步'],0,(v,j)=>Math.min(4,Math.max(0,v+(j?-1:1))))
+    steps('翻看办理过程',['下一步','退一步'],4)
   ],n=>[
     receipt(n)+route(['回话','查库存','交借单','查回执'],n)+
     duo(slip('助手这边',['“我去借一架。”','“借好了！”','查到蓝镜 B2 可借。','提交 B2，收到编号 17。','按 17 查到天文社的借条。'][n]),
@@ -5099,7 +5115,7 @@ window.addChapter({
     <script>
 // 技法篇 · 给星星面包房写一份能验收的任务
 (() => {
-const {lab,pick,many,range,moves,slip,duo,route,quiz,refs,plate,pair,fork,track,
+const {lab,pick,many,range,sequence,slip,duo,route,quiz,refs,plate,pair,fork,track,
   svg,box,txt,arrow,cover,eyes,star,ink,blue,mint,gold,pink,paper,lilac}=window.agentLab
 const art=cover('一张戴着羊角面包帽的任务单和铅笔',`
  <g transform="rotate(-9 78 77)">
@@ -5164,7 +5180,7 @@ const clarify={
   title:'如果只能问一次，先问什么？',
   intro:'试吃会还剩十分钟就要贴通知了。两张纸，一张写“老店”，一张写“新店”，连门都不在同一条街。店长正在揉面，一次只能答一句。你先问颜色，还是先问地址？',
   ...lab('揉面台边的三次提问','每问一次，店长就答一句。试着用最少的问题写出店名和门牌。',[
-    moves('轮到你提问',['粉笔什么色？','在哪家店？','门牌几号？','撤回上次'],[],(history,j)=>j===3?history.slice(0,-1):history.length<3?[...history,j]:history)
+    sequence('轮到你提问',['粉笔什么色？','在哪家店？','门牌几号？','撤回上次'],3)
   ],v=>{
     const place=v.indexOf(1), number=v.findIndex((x,i)=>x===2&&place>=0&&i>place)
     return [doors(place>=0,number>=0,v.includes(0))+slip('店长的回答 · '+v.length+' / 3',...(!v.length?['还没问过。']:v.map((j,i)=>(i+1)+'　'+(j===0?'黄色。':j===1?'新店，风车路。':place>=0&&i>place?'新店是 8 号。':'你问的是哪一家？'))))+
@@ -5312,7 +5328,7 @@ window.addChapter({
     <script>
 // 系统篇 · 从收到一本书，到下一个人能借
 (() => {
-const {lab,pick,many,moves,slip,duo,route,quiz,refs,plate,pair,fork,track,
+const {lab,pick,many,steps,sequence,slip,duo,route,quiz,refs,plate,pair,fork,track,
   svg,box,txt,arrow,cover,eyes,star,ink,blue,mint,gold,pink,paper,lilac}=window.agentLab
 const art=cover('装着漂流书的薄荷绿推车',`
  <g transform="rotate(-9 78 79)">
@@ -5333,7 +5349,7 @@ const flow={
   title:'书进了箱子，怎么还借不到？',
   intro:'走廊新添了一只图书漂流箱。小满把《云朵旅行》放进去了，阿禾在目录里却找不到它。请排一排值日生的四步，让每个看见“可借”的人都能摸到书。',
   ...lab('漂流站的第一条路线','刚收到一本书。先验书，给它编号，再按编号上架，最后开放借阅。',[
-    moves('按你想做的先后点选',['上架','开放借阅','验书','编号','退回一步'],[],(v,j)=>j===4?v.slice(0,-1):v.includes(j)?v:[...v,j])
+    sequence('按你想做的先后点选',['上架','开放借阅','验书','编号','退回一步'],4,true)
   ],v=>{
     const names=['上架','开放借阅','验书','编号']
     const bad=v.findIndex((n,i)=>n!==[2,3,0,1][i])
@@ -5367,7 +5383,7 @@ const shelves={
   title:'书换了架，三张纸改哪张？',
   intro:'27 号书被移到 B 架。箱底还留着写了 A 架的接收单，墙上印着昨天的推荐卡。小满拿起橡皮擦，停住了。哪张纸要留下原样？',
   ...lab('三层资料架','原单记的是昨天。今天搬书的人签了一张新单，写着“27 号迁到 B 架”。',[
-    moves('按顺序更新',['抹掉昨天的 A','登记搬迁单','按现表重印','撤回'],[],(s,j)=>j===3?s.slice(0,-1):s.length<10?[...s,j]:s)
+    sequence('按顺序更新',['抹掉昨天的 A','登记搬迁单','按现表重印','撤回'],10)
   ],history=>{
     let old='A',now='A',card='A'
     for(const j of history){if(j===0)old='？';if(j===1)now='B';if(j===2)card=now}
@@ -5497,7 +5513,7 @@ const retry={
   intro:'阿禾把 27 号书放回箱子。还书机已经登记，回条却没打印出来。小满又按了一次按钮。糟了，目录上怎么会有两本《云朵旅行》？',
   ...lab('卡住的回条机','从可借 0 本开始。箱里确实只有 1 本。第一次办理成功，但回条丢了。',[
     pick('重复请求怎样处理',['每来一次就加一','核对同一笔归还号']),
-    moves('模拟同一笔 R17',['按下还书键','退一步'],0,(n,j)=>Math.max(0,Math.min(5,n+(j?-1:1))))
+    steps('模拟同一笔 R17',['按下还书键','退一步'],5)
   ],(guard,n)=>{
     const count=guard?Math.min(1,n):n
     return [svg('箱中一本书，登记可借 '+count+' 本',box(8,10,95,100,blue)+txt(55,34,'箱中实物')+box(34,48,42,49,gold,4)+txt(55,77,'27')+
@@ -5533,7 +5549,7 @@ window.addChapter({
     <script>
 // 进化篇 · 学会把经验变成别人也能验证的标准
 (() => {
-const {lab,pick,many,moves,range,slip,duo,route,bars,quiz,refs,plate,pair,fork,track,
+const {lab,pick,many,steps,range,slip,duo,route,bars,quiz,refs,plate,pair,fork,track,
   svg,box,txt,arrow,cover,eyes,star,ink,blue,mint,gold,pink,paper,lilac}=window.agentLab
 const art=cover('一只戴红发带、迈开脚步的秒表',`
   <path d="M62 115q-17 30-36 9l-7 11q28 29 58-10m14-3 11 24h32q2-13-23-12l-6-17" fill="${blue}"/>
@@ -5611,7 +5627,7 @@ const pilot={
   intro:'离打印还有半天。阿禾拿硬纸板做了两个箭头，请小满扮演抱着书包的家长。小满一转弯就看到了“看台在右边”。这时才看见，还来得及吗？',
   ...lab('沿着走廊走三步','先选牌子的位置。模拟访客每走一步才能读到所在位置的牌，走到岔口就要决定。',[
     pick('把牌贴在',['分岔前','岔路口','转弯后'],2),
-    moves('移动访客',['走一步','回一步'],0,(v,j)=>Math.max(0,Math.min(2,v+(j?-1:1))))
+    steps('移动访客',['走一步','回一步'],2)
   ],(sign,n)=>[
     svg('三个位置分别为分岔前、岔路口、转弯后，访客在第 '+(n+1)+' 个位置',
       '<path d="M38 72H282" stroke="#eedcb0" stroke-width="17"/><path d="M160 72v28" stroke="#eedcb0" stroke-width="17"/>'+
