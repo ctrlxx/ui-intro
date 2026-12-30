@@ -44,7 +44,7 @@
     .ux-pocket{padding-top:15px;margin-top:20px;border-top:1.5px dashed var(--ink);text-align:center;font-size:14px}
     .ux-row .ux-state{flex:1;min-width:120px}
     .ux-state b{display:block;font-size:17px;margin-bottom:4px}
-    .ux-row .ux-symbol{flex-shrink:0;display:grid;place-items:center;width:62px;height:62px;background:var(--sun);border:2px solid var(--ink);border-radius:50%}
+    .ux-row .ux-symbol{--book-size:54px;--turn:.9s;flex-shrink:0;display:grid;place-items:center;width:62px;height:62px;background:var(--sun);border:2px solid var(--ink);border-radius:50%}
     .ux-lab button.ux-wide{width:100%;margin-top:18px}
     .ux-scale{width:100%;display:flex;align-items:center;gap:14px;font-size:14px;font-weight:650;margin:5px 0}
     .ux-scale input{display:block;min-width:0;flex:1;min-height:44px;margin:0;accent-color:#20201e;cursor:ew-resize}
@@ -66,6 +66,7 @@
     .ux-record+.ux-record{margin-top:12px}
     .ux-record+.ux-record b{background:#fdd0b7}
     @container(max-width:400px){
+      .ux-row:has(.ux-state){min-height:5.5em}
       .ux-quote{gap:8px}
       .ux-choice button,.ux-reel button{padding:6px 9px;min-width:0;font-size:13px}
       .ux-choice{gap:5px}
@@ -261,7 +262,7 @@
           ${btn('提交预约','class="ux-go ux-wide"')}
         </div>${status}`),
       caption:'挑一种故障，提交一次，再试着把书约到手。留意每种故障需要的下一步。这里的回信和等待时间都是模拟的。',
-      mount(root){
+      mount(root,flip){
         const action=root.querySelector('.ux-go'), clock=root.querySelector('.ux-hour');
         const problems=[
           ['unknown','暂时查不到结果','网络已恢复，先查查预约记录。','查看预约记录','回信丢了，预约可能已经办好。先查记录，可以避免再约一次。'],
@@ -272,11 +273,12 @@
         function draw(next,parts){
           phase=next;
           const [key,title,line,label,help]=parts;
-          root.querySelector('.ux-symbol').innerHTML=icon(key);
+          root.querySelector('.ux-symbol').innerHTML=next==='waiting'?flip:icon(key);
           root.querySelector('.ux-symbol').style.background=next==='done'?'var(--sea)':'var(--sun)';
           root.querySelector('.ux-state').innerHTML=`<b>${title}</b>${line}`;
           root.querySelector('.ux-note').textContent=help;
           action.setAttribute('aria-disabled',String(next==='waiting'));
+          action.setAttribute('aria-busy',String(next==='waiting'));
           action.textContent=label;
         }
         function reset(i){
@@ -301,6 +303,7 @@
             else draw('done',['tick',lookup?'查到已有预约':'预约成功','请到总馆一楼凭取书码 3628 取书。','再试一次',lookup?'查到了刚才那一笔。整条路只提交了一次预约。':'出错后，只重做了有问题的那一步。']);
           },750);
         });
+        return ()=>clearTimeout(timer);
       },
       sections:[
         ['把一张图画成一串小漫画','画面在某一刻的样子叫<strong>状态</strong>。正常的一串可以画成「已选时段 → 正在提交 → 预约成功」。在箭头上写清谁做了什么，第一条是小满按按钮，第二条是图书馆发回成功消息。再问每根箭头，万一没走通怎么办？这就能画出等待太久、没连上网、最后一个名额被抢走等分支。'],
