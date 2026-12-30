@@ -315,7 +315,7 @@ dialog::backdrop{background:#16172366}
  .task>div{align-items:start;gap:6px}.task a{flex:none}
 }
 @media(prefers-reduced-motion:reduce){
- *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+ *,*::before,*::after{animation-duration:.01ms!important;transition-duration:0s!important;scroll-behavior:auto!important}
 }
 
 /* 小百科总览与分册目录 */
@@ -328,7 +328,8 @@ dialog::backdrop{background:#16172366}
 .volumes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .volume{position:relative;background:var(--tint);padding:28px 38% 28px 5%;border-radius:22px;border:2px solid;box-shadow:3px 4px var(--ink);display:flex;flex-direction:column;transition:.2s}
 .volume:hover{transform:translateY(-3px);box-shadow:4px 7px var(--ink)}
-.volume small{font:700 14px/1.55 ui-monospace,monospace;letter-spacing:.03em}
+.volume small{font:700 14px/1.55 ui-monospace,monospace;letter-spacing:.03em;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.volume small span{white-space:nowrap}.volume small span+span{border-left:1px solid;padding-left:14px}
 .volume h3{font-size:clamp(25px,2.6vw,37px);margin:15px 0 7px;letter-spacing:-.04em;font-weight:900}
 .volume p,.topic-intro p{font-size:clamp(15px,1.2vw,18px);line-height:1.7;color:#363633}
 .volume strong{padding-top:25px;margin-top:auto}
@@ -388,7 +389,7 @@ dialog::backdrop{background:#16172366}
   .hero .lead p{max-width:64%;font-size:14px}
 }
 @media(max-width:374px){
-  .volume small{font-size:11px}.volume p{font-size:13px}
+  .volume small{font-size:11px;gap:8px;margin-right:-10%}.volume small span+span{padding-left:8px}.volume p{font-size:13px}
   .hero .lead p{font-size:12px}
   .filters.topics button{padding-inline:10px}
 }
@@ -404,3 +405,17 @@ dialog::backdrop{background:#16172366}
   .cover:has(.chapter-art) p{max-width:59%;font-size:13px}
 }
 .words p a{color:#2245c0;text-decoration:underline;text-underline-offset:3px}
+
+.volume p{text-wrap:balance}
+/* 最后一排只有一张封面时，在余下的列中展开它的小节。 */
+.quick-chapter{display:none}
+@media(min-width:781px){
+  .quick-chapter:nth-child(3n+2){display:grid;grid-column:span 2;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;padding:15px 22px;border:1px dashed #a4a49d;border-radius:18px;background:#fffef9}
+  .quick-chapter h4{grid-column:1/-1;align-self:center;margin:0;font-size:15px;color:var(--blue)}
+  .quick-chapter .line{font-size:14px;gap:10px;min-height:46px;padding:6px 0}
+  .quick-chapter .line span{font-size:12px}
+}
+@media(min-width:781px) and (max-width:940px){
+  .quick-chapter:nth-child(3n+2){padding:12px;gap:0 13px}
+  .quick-chapter .line{gap:6px;font-size:13px}
+}

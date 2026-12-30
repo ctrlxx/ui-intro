@@ -17,7 +17,7 @@ const art=cover('一张戴着羊角面包帽的任务单和铅笔',`
  </g>${star(18,83,.8)}${star(139,24,.8)}`)
 
 function chalkboard(line,tail){
-  return `<div class="ag-chalk">${line}${tail?'<br>'+tail:''}</div>`
+  return `<div class="ag-chalk"><span>${line}${tail?'<br>'+tail:''}</span></div>`
 }
 const brief={
   title:'“帮我写一下”，还少了什么？',
@@ -26,7 +26,7 @@ const brief={
     many('你想交代哪些事',['给谁看','要做什么','依据什么','交什么样','别做什么'],[1])
   ],v=>{
     const hints=['给第一次来店的小朋友看。','告诉大家怎么参加试吃。','只用周五店长单，周六下午 3 点，西门。','给我两行黑板字。','缺项先问，只交草稿。']
-    const greeting=v.includes(0)?'小朋友，快来试吃！':'欢迎参加面包试吃活动。'
+    const greeting=v.includes(0)?'小朋友，快来试吃！':'欢迎参加试吃。'
     const facts=v.includes(2)?'周六下午 3 点，西门见。':'时间和入口待核实。'
     const draft=!v.includes(1)?chalkboard('想写通知，还是写故事？',''):
       v.includes(3)?chalkboard(greeting,facts):chalkboard(greeting+' '+facts)

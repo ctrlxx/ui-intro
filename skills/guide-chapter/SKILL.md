@@ -1,9 +1,9 @@
 ---
 name: guide-chapter
-description: 在本仓库的 UI/UE 设计图鉴中新增完整章节、追加小节或接入已写好的章稿。处理故事线、独立章节文件、术语和插图注册、旧链接兼容与离线交付。
+description: 为设计小百科或智能体小百科新增完整章节、追加小节或接入已写好的章稿。处理故事线、独立章节文件、术语和插图注册、旧链接兼容与离线交付。
 ---
 
-# 给《UI/UE 设计图鉴》续章
+# 给《小百科》续章
 
 默认把用户指定的主题写成可读、能操作的成品。用户只要选题或目录时，交付到指定阶段即可。以下命令在项目根目录执行。
 
@@ -19,6 +19,7 @@ description: 在本仓库的 UI/UE 设计图鉴中新增完整章节、追加小
 
 | 层级 | 填写内容 |
 | --- | --- |
+| 板块 | `topic` 用 `design` 或 `agents`，省略时为设计板块。可用 `part` 标记篇名。智能体实验可参考 `chapters/agent.js` 和共用画具 `chapters/agent-lab.js`。 |
 | 章节 | `key` 与文件主名相同，小写字母开头，可含数字、连字符。填 `title`、`desc`、浅色 `color`、正方形 SVG 字符串 `art`、非空 `lessons` 数组。 |
 | 小节 | `title`、场景引子 `intro`、主图 HTML `figure`、图注 `caption`、`mount(root)`、`sections`、`plate`、`task`、`quiz`、`sources`、`terms`。 |
 | 正文和插图 | `sections` 为至少两组 `[小标题, 段内 HTML]`。阅读器在第二组后插入 `plate: {title, art, caption}`，其中 art 为 SVG 字符串。 |

@@ -4,7 +4,6 @@
     codex:['OpenAI · Codex CLI','https://developers.openai.com/codex/cli/'],
     builds:['OpenAI · Build skills','https://developers.openai.com/codex/skills/'],
     cost:['Federal Reserve Education · Opportunity Cost','https://www.federalreserveeducation.org/teaching-resources/economics/scarcity/opportunity-cost'],
-    project:['OpenAI · Custom instructions with AGENTS.md','https://developers.openai.com/codex/guides/agents-md/'],
     words:['W3C WAI · Transcribing Audio to Text','https://www.w3.org/WAI/media/av/transcribing/'],
     functional:['W3C WAI · Functional Images','https://www.w3.org/WAI/tutorials/images/functional/'],
     history:['GitHub Docs · Viewing and understanding files','https://docs.github.com/en/repositories/working-with-files/using-files/viewing-and-understanding-files'],

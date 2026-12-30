@@ -24,10 +24,10 @@ const chapters = window.chapters
 const classes = chapters.flatMap(ch=>ch.lessons.map((item,j)=>({...item,ch,j,id:ch.n+'-'+(j+1)})))
 // 板块是阅读入口。章号继续按注册顺序分配，旧链接和旧笔记都用同一套编号。
 const topics = [
-  {id:'design', title:'设计小百科', en:'UI / UE', color:'#ffedab',
+  {id:'design', title:'设计小百科', en:'UI / UE', alias:'UI/UE 设计图鉴', color:'#ffedab',
    lead:'为什么一张面包店的价目表，能让人一眼找到想吃的面包？',
    desc:'从星星面包房出发，练习配色、排版和交互，试着自己做一次设计。'},
-  {id:'agents', title:'智能体小百科', en:'AI AGENTS', color:'#c5e9fa',
+  {id:'agents', title:'智能体小百科', en:'AI AGENTS', alias:'AI Agent', color:'#c5e9fa',
    lead:'小助手说借好了望远镜，库房里有你的借条吗？',
    desc:'从天文社的一张借条出发，学会交代任务、挑选工具和检查结果。'}
 ].map(t=>({...t, chapters:chapters.filter(c=>c.topic===t.id), lessons:classes.filter(l=>l.ch.topic===t.id)})).filter(t=>t.lessons.length)
@@ -41,7 +41,13 @@ const spot=n=>`<div class="spot spot-${n}" aria-hidden="true"></div>`
 const coverArt=c=>c.art?`<div class="spot chapter-art" aria-hidden="true">${c.art}</div>`:spot(c.n)
 let state={view:'grid',recent:{},done:[],saved:[],notes:{},last:null,answers:{}}, persist=true
 const key='guide:v1'
-try{Object.assign(state,JSON.parse(localStorage.getItem(key)));localStorage.setItem(key,JSON.stringify(state))}catch{persist=false}
+try{
+  Object.assign(state,JSON.parse(localStorage.getItem(key)))
+  // 首次从旧版进入智能体课时，也要记得原来停在哪一节设计课。
+  const previous=lesson(state.last)
+  if(previous)state.recent[previous.ch.topic]??=previous.id
+  localStorage.setItem(key,JSON.stringify(state))
+}catch{persist=false}
 let noticeTimer, current, unmount, searchTerm='', indexChapter=0, indexTopic='', shelfTopic
 function toast(message){
   const el=$('#notice');el.textContent=message;el.classList.add('show')
@@ -60,13 +66,17 @@ function topbar(page){
 }
 const foot=()=>`<footer><span>小百科 <b>✳</b> 设计与智能体</span><button data-do="up">回到顶部 ${icon('up',16)}</button></footer>`
 function cards(group){
-  return group.map(c=>{
+  const covers=group.map(c=>{
     const count=c.lessons.length
     const done=c.lessons.filter((x,i)=>state.done.includes(c.n+'-'+(i+1))).length
     return `<a class="cover" href="#${c.n}-1" style="--tint:${c.color}"><span class="chapter-code">${c.part?'CH. '+pad(c.n)+' · '+c.part:'CHAPTER '+pad(c.n)}</span>
     <h3>${c.title}</h3><p>${c.desc}</p>
     <small>${icon(done===count?'check':'book',17)}${done===count?'已读完':(done?'已读 '+done+' / ':'')+count+' 节'}</small>
     ${coverArt(c)}<span class="go">${icon('arrow',19)}</span></a>`}).join('')
+  const last=group.at(-1)
+  return covers+`<nav class="quick-chapter" aria-label="${last.title}的小节">
+    <h4>${icon('list',17)} ${last.title} · 直达小节</h4>
+    ${classes.filter(l=>l.ch===last).map(line).join('')}</nav>`
 }
 function line(l){
   return `<a class="line" href="#${l.id}"><span>${pad(l.j+1)}</span>${l.title}${state.done.includes(l.id)?icon('check',16):icon('right',16)}</a>`
@@ -77,7 +87,7 @@ function list(group){
 }
 function startLink(t){
   const rows=t?.lessons||classes
-  const last=lesson(t ? state.recent[t.id] || (lesson(state.last)?.ch.topic===t.id && state.last) : state.last)
+  const last=lesson(t?state.recent[t.id]:state.last)
   const done=progress(rows)
   const next=last && !state.done.includes(last.id) ? last :
     rows.slice(rows.indexOf(last)+1).find(l=>!state.done.includes(l.id))||rows.find(l=>!state.done.includes(l.id))
@@ -96,7 +106,7 @@ function home(){
   </section>
   <section id="chapters"><div class="section-head"><h2>${icon('stack',29)}探索板块</h2><a class="see-all" href="#chapters">全部 ${chapters.length} 章 ${icon('right',18)}</a></div>
   <div class="volumes">${topics.map(t=>`<a class="volume" style="--tint:${t.color}" href="#${t.id}">
-    <small>${t.en}　/　${t.chapters.length} 章 · ${t.lessons.length} 节</small>
+    <small><span>${t.en}</span><span>${t.chapters.length} 章 · ${t.lessons.length} 节</span></small>
     <h3>${t.title}</h3><p>${t.lead}</p>
     <strong>${progress(t.lessons)?'已读 '+progress(t.lessons)+' / '+t.lessons.length+' 节':'翻开目录'} ${icon('right',19)}</strong>
     ${coverArt(t.chapters[0])}</a>`).join('')}</div></section>
@@ -212,7 +222,10 @@ function search(){
     searchTerm=input.value
     const q=searchTerm.trim().toLowerCase()
     const score=l=>{
-      const list=[l.title,window.terms.filter(t=>t[3]===l.id).flat().join(' '),l.ch.title,topicFor(l.ch.topic).title+' '+(l.ch.part||''),[l.intro,...l.sections.flat(),l.task,l.caption,l.plate.title,l.plate.caption,l.quiz.q,...l.quiz.options,l.quiz.why].join(' ').replace(/<[^>]+>/g,'')]
+      const t=topicFor(l.ch.topic)
+      const list=[l.title,window.terms.filter(term=>term[3]===l.id).flat().join(' '),l.ch.title,
+        [t.title,t.alias,l.ch.part,l.ch.desc].join(' '),
+        [l.intro,...l.sections.flat(),l.task,l.caption,l.plate.title,l.plate.caption,l.quiz.q,...l.quiz.options,l.quiz.why].join(' ').replace(/<[^>]+>/g,'')]
       return list.findIndex(s=>s.toLowerCase().includes(q))
     }
     const res=classes.map(l=>({l,rank:score(l)})).filter(x=>x.rank>=0).sort((a,b)=>a.rank-b.rank).map(x=>x.l)

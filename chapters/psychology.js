@@ -973,4 +973,3 @@ window.addChapter({
   lessons:[attention,framing,defaults,memory,mapping,trip]
 })
 })()
-

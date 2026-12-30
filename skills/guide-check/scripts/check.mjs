@@ -62,17 +62,24 @@ export function inspect(index) {
   }
   const {chapters,terms}=window
   requireThat(chapters?.length && Array.isArray(terms),'目录或术语未载入')
-  const routes=new Set(), keys=new Set(), names=new Set()
+  const routes=new Set(), keys=new Set(), names=new Set(), links=[]
+  const topics=new Set(['design','agents'])
   for(const ch of chapters){
+    requireThat(topics.has(ch.topic),'未识别的板块 · '+ch.key+' · '+ch.topic)
+    requireThat(ch.n===keys.size+1,'请检查章节编号 · '+ch.key)
     requireThat([ch.key,ch.title,ch.desc,ch.color].every(text) && !keys.has(ch.key) &&
       Array.isArray(ch.lessons) && ch.lessons.length,'章节资料缺漏或标识重复 · '+ch.key)
     keys.add(ch.key)
     ch.lessons.forEach((item,i)=>{
       const id=ch.n+'-'+(i+1)
       checkLesson(item,id)
+      const paragraphs=item.sections.flat().join(' ')
+      for(const [,target] of paragraphs.matchAll(/href=["']#([^"']+)["']/g)) links.push([id,target])
       routes.add(id)
     })
   }
+  const destinations=new Set([...routes,...topics,'home','chapters','index','notes','saved'])
+  for(const [from,to] of links) requireThat(destinations.has(to),from+' · 失效的内部跳转 #'+to)
   const uncovered=new Set(routes)
   for(const t of terms){
     requireThat(tuple(t,4) && routes.has(t[3]),'无效术语或小节编号 · '+t)
