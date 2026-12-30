@@ -8,7 +8,7 @@
 | --- | --- |
 | 续写一章、加一节、接入现成章稿 | [guide-chapter](skills/guide-chapter/SKILL.md) |
 | 科普写作、案例、厂商规范与出处核对 | [guide-writing](skills/guide-writing/SKILL.md) |
-| 插画、图解、交互实验和手机适配 | [guide-lab](skills/guide-lab/SKILL.md) |
-| 全书验收、离线打包、用户指定的发布 | [guide-check](skills/guide-check/SKILL.md) |
+| 插画、图解、交互实验、手机适配与弱网图片优化 | [guide-lab](skills/guide-lab/SKILL.md) |
+| 全书验收、弱网加载检查、网页索引与离线打包、用户指定的发布 | [guide-check](skills/guide-check/SKILL.md) |
 
 新增整章时由 `guide-chapter` 串起写作、作图、实现与验收。只改局部时只读相关技能。保留孩子也能读懂的中文讲解和百科全书式多图阅读，兼顾设计原理、可操作的观察方法和证据。已有页面的数字编号关联本地笔记和收藏。修改可编辑源文件后再生成离线版。

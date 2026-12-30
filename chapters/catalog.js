@@ -7,7 +7,7 @@
     ['systems','大厂设计体系','读懂四家设计规范','#ffcfbd'],
     ['cases','实战案例拆解','探索 Web 与 iOS 细节','#cce5ff'],
     ['practice','审美训练营','练出自己的设计判断力','#ffd5e4']
-  ].map(([key,title,desc,color],i)=>({key,title,desc,color,topic:"design",n:i+1,lessons:window.book[key]}))
+  ].map(([key,title,desc,color],i)=>({key,title,desc,color,topic:'design',n:i+1,lessons:window.book[key]}))
 
   // 追加的独立章节把术语、插页和交互同正文放在一起，沿用原有阅读器的数据格式。
   window.addChapter = chapter => {
@@ -27,6 +27,6 @@
     })
     window.terms.push(...terms)
     window.book[key] = lessons
-    chapters.push({ topic:"design", ...chapter, n })
+    chapters.push({ topic:'design', ...chapter, n })
   }
 })()

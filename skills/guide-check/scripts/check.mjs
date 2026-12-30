@@ -1,8 +1,8 @@
 // 项目脚本会在 Node 中执行。仅检查可信源文件，不联网，不安装依赖。
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { Script, createContext } from 'node:vm'
-import { bundle, output } from '../../../build.mjs'
+import { Script } from 'node:vm'
+import { bundle, output, loadBook, outline, searchIndex } from '../../../build.mjs'
 
 const root = new URL('../../../', import.meta.url)
 const read = name => readFileSync(new URL(name,root), 'utf8')
@@ -37,30 +37,40 @@ function checkLesson(item,id) {
     URL.canParse(s[1]) && /^https?:\/\//.test(s[1])), '来源需要名称和完整网页地址')
 }
 
-// 按真实 HTML 的加载次序执行内容定义，跳过依赖浏览器的阅读器渲染。
-export function inspect(index) {
-  const window = {}
-  const context = createContext({window, document:{createElement:()=>({}),head:{appendChild(){}}}})
-  const scripts = [...index.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)]
-  requireThat(scripts.at(-1)?.[1]==='app.js','app.js 必须是最后一个阅读器脚本')
-  const seen = new Set()
-  for (const [,src,inline] of scripts) {
-    if (src) {
-      requireThat(!seen.has(src),'重复加载 '+src)
-      seen.add(src)
-    }
-    const script = new Script(src ? read(src) : inline, {filename:src || 'index.html'})
-    if (src==='app.js') continue
-    const before = window.chapters?.length
-    script.runInContext(context,{timeout:3000})
-    if (before !== undefined) {
-      requireThat(window.chapters.length===before+1,'扩展文件应注册一章 · '+src)
-      const ch=window.chapters.at(-1)
-      requireThat(src==='chapters/'+ch.key+'.js','文件路径与章节 key 不符 · '+src)
-      requireThat(squareCover(ch.art) && !remote.test(ch.art),'封面需要正方形 viewBox 的离线 SVG · '+src)
-    }
+// 按冷启动路由估算原始字节。首页选一张封面，全书目录用整张拼图，不重复计数。
+const bytes = name => statSync(new URL(name,root)).size
+const size = n => (n/1024).toFixed(1)+' KiB'
+function checkResources(index,book,manifest){
+  const initial=index.replace(/<template id="book-sources">[\s\S]*?<\/template>/,'')
+  const startup=[...initial.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
+  requireThat(startup.join(',')==='outline.js,app.js','首屏只启动 outline.js 和 app.js，章节脚本应放在书稿清单中')
+  requireThat(!/<link\b[^>]*\bas=["']image["']/i.test(initial),'请按路由和屏宽预加载首图，避免在正文页请求封面')
+  const styles=[...initial.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1])
+  const app=read('app.js')
+  new Script(app,{filename:'app.js'})
+  new Script(manifest,{filename:'outline.js'})
+  const shell=[initial,app,manifest,...styles.map(read)].join('\n')
+  const media=source=>new Set([...source.matchAll(/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:svg|png|jpe?g|webp)\b/gi)].map(m=>m[0]))
+  const all=[shell,...[...book.files].map(read)].join('\n')
+  requireThat(!/data:image\/[^;]+;base64,/i.test(all),'请把嵌入的位图放到 assets，由构建脚本生成离线数据')
+  for(const file of media(all)){
+    const length=bytes(file)
+    const limit=file==='assets/guide-small.webp'?64:100
+    requireThat(length<=limit*1024,file+' 为 '+size(length)+'，超过 '+limit+' KiB，请按实际展示尺寸压缩或拆分')
   }
-  const {chapters,terms}=window
+  const base=Buffer.byteLength(index+app+manifest)+styles.reduce((n,f)=>n+bytes(f),0)
+  const images=[...media(shell)]
+  const total=(...skip)=>base+images.reduce((sum,f)=>sum+(skip.includes(f)?0:bytes(f)),0)
+  const small='assets/guide-small.webp', large='assets/guide.webp', atlas='assets/chapters.webp'
+  const mobile=total(large,atlas), desktop=total(small,atlas), directory=total(small,large)
+  if(mobile>230*1024 || desktop>260*1024 || directory>230*1024) console.warn('首页或目录超过弱网复查线，请检查新增资源和目录体积')
+  return '原始资源估算 · 手机首页 '+size(mobile)+'，桌面首页 '+size(desktop)+'，全书目录（含拼图）'+size(directory)+'，轻量目录 '+size(Buffer.byteLength(manifest))
+}
+
+// 执行与构建相同的书稿清单。渲染和实际请求仍需在浏览器中检查。
+export function inspect(index) {
+  const book=loadBook(index)
+  const {chapters,terms}=book
   requireThat(chapters?.length && Array.isArray(terms),'目录或术语未载入')
   const routes=new Set(), keys=new Set(), names=new Set(), links=[]
   const topics=new Set(['design','agents'])
@@ -69,6 +79,10 @@ export function inspect(index) {
     requireThat(ch.n===keys.size+1,'请检查章节编号 · '+ch.key)
     requireThat([ch.key,ch.title,ch.desc,ch.color].every(text) && !keys.has(ch.key) &&
       Array.isArray(ch.lessons) && ch.lessons.length,'章节资料缺漏或标识重复 · '+ch.key)
+    if(book.extensions.has(ch.key)){
+      requireThat(squareCover(ch.art) && !remote.test(ch.art),'封面需要正方形 viewBox 的离线 SVG · '+ch.key)
+      requireThat(Buffer.byteLength(ch.art)<=8192,'题图会进入首页目录，请精简至 8 KiB 以内 · '+ch.key)
+    }
     keys.add(ch.key)
     ch.lessons.forEach((item,i)=>{
       const id=ch.n+'-'+(i+1)
@@ -88,15 +102,20 @@ export function inspect(index) {
     uncovered.delete(t[3])
   }
   requireThat(!uncovered.size,'缺少对应术语 · '+[...uncovered].join(', '))
+  const manifest=outline(book)
+  const report=checkResources(index,book,manifest)
   const html=bundle(index)
   requireThat(!remote.test(html) && !/<script\s+src=|<link rel="stylesheet"|\bassets\//.test(html),'离线文件仍有未嵌入的项目资源')
-  return {html, summary:chapters.length+' 章，'+routes.size+' 节，'+names.size+' 个术语'}
+  return {html, manifest, search:searchIndex(book), report, summary:chapters.length+' 章，'+routes.size+' 节，'+names.size+' 个术语'}
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const {html,summary}=inspect(read('index.html'))
+  const {html,manifest,search,report,summary}=inspect(read('index.html'))
   if(!process.argv.includes('--source-only')){
+    requireThat(manifest===read('outline.js'),'网页目录与源文件不同，请运行 node build.mjs')
+    requireThat(search===read('search-text.js'),'全文索引与源文件不同，请运行 node build.mjs')
     requireThat(html===read(output),'离线版与源文件不同，请运行 node build.mjs')
   }
+  console.log(report+'，离线版 '+size(Buffer.byteLength(html)))
   console.log('结构检查通过 · '+summary+(process.argv.includes('--source-only')?'（仅检查源码）':'，离线版已同步'))
 }

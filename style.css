@@ -50,7 +50,9 @@ kbd{margin-left:auto;font:500 12px/20px system-ui;background:#f4f3ee;color:#5a5a
 .shuffle:hover svg{transform:rotate(-22deg)}
 .picture{position:relative;display:grid;place-items:center}
 .picture:before{content:"";position:absolute;inset:-9% -7%;background:radial-gradient(circle,#b6b8ca 1.1px, transparent 1.3px) 0 0/18px 18px;mask-image:radial-gradient(ellipse closest-side,#111 46%,transparent 115%);z-index:-1;opacity:.75}
-.picture img{display:block;width:98%;max-width:532px;aspect-ratio:1.5}
+.picture img{display:block;width:98%;max-width:532px;height:auto;aspect-ratio:1.5}
+.pending{padding-block:32px;color:#525253}
+.pending button,.pending a{color:var(--blue);text-decoration:underline;padding:10px 6px;text-underline-offset:4px}
 #chapters{background:linear-gradient(90deg,#96968f 55%,transparent 0) repeat-x left top/10px 1.3px;padding-top:30px;scroll-margin-top:0}
 .section-head{gap:16px;margin-bottom:23px}
 .section-head h2{gap:11px;font-weight:850;font-size:28px;letter-spacing:-.035em;-webkit-text-stroke:.35px}
@@ -69,13 +71,11 @@ kbd{margin-left:auto;font:500 12px/20px system-ui;background:#f4f3ee;color:#5a5a
 .cover p{text-wrap:balance;font-size:clamp(13px,1.04vw,15px);color:#454543;max-width:62%;line-height:1.6}
 .cover small{position:absolute;bottom:24px;left:24px;gap:7px;font-size:14px;font-weight:550}
 .go{position:absolute;top:19px;right:19px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1.6px solid;transition:.2s}
-.spot{aspect-ratio:1;background-image:url("assets/chapters.png");background-size:300% 200%;background-repeat:no-repeat}
-.spot-2{background-position:50% 0}
-.spot-3{background-position:100% 0}
-.spot-4{background-position:0 100%}
-.spot-5{background-position:50% 100%}
-.spot-6{background-position:100% 100%}
-.chapter-art{background:none}
+.spot{position:relative;aspect-ratio:1;overflow:hidden}
+.spot img{position:absolute;top:0;left:0;width:300%;height:200%;max-width:none}
+.spot-2 img,.spot-5 img{left:-100%}
+.spot-3 img,.spot-6 img{left:-200%}
+.spot-4 img,.spot-5 img,.spot-6 img{top:-100%}
 .chapter-art svg{display:block;width:100%;height:100%}
 .cover .spot{width:43%;max-width:176px;bottom:3%;right:1%;position:absolute;z-index:-1;transition:transform .2s}
 .cover .spot-1{right:2%;width:46%}

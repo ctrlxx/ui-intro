@@ -31,7 +31,13 @@ description: 为设计小百科或智能体小百科新增完整章节、追加�
 node skills/guide-chapter/scripts/register.mjs chapters/forms.js
 ```
 
-脚本按 `index.html` 加载顺序检查整本书，检查通过才将新脚本插在 `app.js` 之前。多次运行不会重复登记。给 `README.md` 的书目增补一行。目录、搜索、进度总数和索引筛选均由内容计算。
+脚本按 `index.html` 内的书稿清单检查整本书，通过后将新脚本追加到 `<template id="book-sources">` 内，并更新网页目录与搜索索引。多次运行不会重复登记。给 `README.md` 的书目增补一行。目录、搜索、进度总数和索引筛选均由内容计算。
+
+## 保持弱网可读
+
+- 首页只启动 `outline.js` 与 `app.js`。普通章节脚本只放在书稿清单里，打开章节才请求。直接访问新章时不应加载首页封面、目录拼图和其他章的正文。章节应独立注册，不读取其他章的运行状态。智能体章节可使用 `window.agentLab`，阅读器在打开第一节智能体课时先加载这套共用画具。
+- `art` 随目录到达，按 [guide-lab](../guide-lab/SKILL.md) 控制在 8 KiB 以内。主图和随文图保留在章节中。独立图片按展示尺寸导出，每个文件控制在 100 KiB 以内。不要直接引用生成器导出的原尺寸大图。
+- `outline.js` 和 `search-text.js` 是生成文件。修改正文、术语或图片后运行 `node build.mjs`，连同离线版一起更新。全文索引在读者检索时按需加载。验收时记录手机和桌面的资源估算，模拟图片失败和慢速切章，详见 [guide-check](../guide-check/SKILL.md)。
 
 ## 给已有章节追加小节
 

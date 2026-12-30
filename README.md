@@ -45,11 +45,11 @@
 
 在本项目中使用 [guide-chapter](skills/guide-chapter/SKILL.md) 新增章节。[AGENTS.md](./AGENTS.md) 列出了[写作查证](skills/guide-writing/SKILL.md)、[图解互动](skills/guide-lab/SKILL.md)和[验收打包](skills/guide-check/SKILL.md)的分工。可以参考[表单练习范例](skills/guide-chapter/assets/chapter.js)。
 
-章号按 `index.html` 注册顺序分配。追加章节时指定 `topic: 'design'` 或 `topic: 'agents'`，省略时沿用设计板块。智能体章节另可用 `part` 标记篇名。已发布的章节和小节只在末尾追加，保留对应的链接、书签、答题和笔记。书目表由作者补充，目录、筛选、进度和术语自动计算。
+章号按 `index.html` 里 `<template id="book-sources">` 的注册顺序分配。追加章节时指定 `topic: 'design'` 或 `topic: 'agents'`，省略时沿用设计板块。智能体章节另可用 `part` 标记篇名。已发布的章节和小节只在末尾追加，保留对应的链接、书签、答题和笔记。书目表由作者补充，目录、筛选、进度和术语自动计算。
 
 第 1、2 章在 `chapters/vision.js`，第 3 至 6 章分别在 `ux.js`、`systems.js`、`cases.js`、`practice.js`。前六章的随文图在 `chapters/plates*.js`，词条在 `glossary.js`，[封面与前六章题图说明](./assets/prompts.md) 可供查阅。第 7 章起每章一份脚本，内含正文、SVG、实验、测验、出处和词条。
 
-[章节注册器](./chapters/catalog.js) 负责稳定编号和术语关联。智能体篇共用的图形、资料链接与控件在 [agent-lab.js](./chapters/agent-lab.js)，在注册器之前加载。各节只在自己的 `mount(root)` 里绑定操作，切页即可从初始状态重试。
+[章节注册器](./chapters/catalog.js) 负责稳定编号和术语关联。智能体篇共用的图形、资料链接与控件在 [agent-lab.js](./chapters/agent-lab.js)，由阅读器在打开第一节智能体课时按需加载，离线构建时排在注册器之前。各节只在自己的 `mount(root)` 里绑定操作，切页即可从初始状态重试。
 
 ## 验收和构建
 
@@ -59,7 +59,7 @@
 node skills/guide-chapter/scripts/register.mjs chapters/forms.js
 ```
 
-修改源码后按顺序运行以下命令。检查器确认章节结构、内部跳转、术语和资源，最后逐字节比对离线文件。
+修改源码后按顺序运行以下命令。检查器确认章节结构、内部跳转、术语和图片大小，最后逐字节比对 `outline.js`、`search-text.js` 和单文件版。三个产物都由源稿生成，请勿直接修改。构建过程不安装依赖，不访问网络。
 
 ```sh
 node skills/guide-check/scripts/check.mjs --source-only
@@ -67,4 +67,6 @@ node build.mjs
 node skills/guide-check/scripts/check.mjs
 ```
 
-用浏览器分别检查源码入口和断网打开的单文件，重点测试跨板块翻页、移动端菜单、实验重置、旧存档和笔记导出。静态托管源码时保留 `assets/`、`chapters/`、`app.js`、`glossary.js`、`style.css`、`labs.css` 和 `agents.css` 的相对位置。也可以单独托管构建后的 HTML。
+[网页入口](./index.html) 先加载轻量目录，按屏宽选一张 WebP 封面，翻到正文才请求相应的章节。前六章按共用插图分组，第七章起每章单独加载。搜索先显示标题、篇名和中英文术语等匹配，随后按需获取全文索引。静态托管源码时保留 `assets/`、`chapters/`、`app.js`、`outline.js`、`search-text.js`、`style.css`、`labs.css` 和 `agents.css` 的相对位置。也可以单独托管构建后的 HTML。
+
+用浏览器分别检查源码入口和断网打开的单文件，重点测试跨板块翻页、移动端菜单、实验重置、旧存档和笔记导出。按[验收指南](skills/guide-check/SKILL.md)核对慢速切章、图片失效、加载重试与正文搜索。
