@@ -66,7 +66,7 @@ kbd{margin-left:auto;font:500 12px/20px system-ui;background:#f4f3ee;color:#5a5a
 .chapter-code,.catalog small,.line span,.shelf-item small,.result small,.toc em,.toc summary i,.words i{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
 .chapter-code,.catalog small{font-weight:700;font-size:13px;letter-spacing:.055em}
 .cover h3,.catalog h3{font-size:clamp(22px,1.95vw,28px);font-weight:820;letter-spacing:-.036em;margin:17px 0 7px;line-height:1.27;-webkit-text-stroke:.25px}
-.cover p{font-size:clamp(13px,1.04vw,15px);color:#454543;max-width:62%;line-height:1.6}
+.cover p{text-wrap:balance;font-size:clamp(13px,1.04vw,15px);color:#454543;max-width:62%;line-height:1.6}
 .cover small{position:absolute;bottom:24px;left:24px;gap:7px;font-size:14px;font-weight:550}
 .go{position:absolute;top:19px;right:19px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1.6px solid;transition:.2s}
 .spot{aspect-ratio:1;background-image:url("assets/chapters.png");background-size:300% 200%;background-repeat:no-repeat}
@@ -343,7 +343,7 @@ dialog::backdrop{background:#16172366}
 .topic-intro p{max-width:29em}
 .topic-intro h1{font-size:clamp(38px,4.5vw,60px);letter-spacing:-.045em;line-height:1.3;margin:10px 0}
 .topic-intro .spot{width:clamp(150px,21vw,234px);flex:none;position:relative}
-.topic-intro .spot:before{content:"";position:absolute;inset:5% -6%;background:var(--tint);border-radius:45% 55% 56% 44%;z-index:-1;transform:rotate(-20deg)}
+.topic-intro .spot:before{content:"";position:absolute;inset:5% 2%;background:var(--tint);border-radius:45% 55% 56% 44%;z-index:-1;transform:rotate(-20deg)}
 .toc-topic{font-size:14px;padding:12px 0}
 .toc details+.toc-topic{margin-top:12px;border-top:1px dashed var(--rule)}
 .filters.topics{margin-bottom:10px}
@@ -375,7 +375,7 @@ dialog::backdrop{background:#16172366}
   .volume{padding:17px 39% 18px 6%;border-radius:17px;box-shadow:2px 3px var(--ink)}
   .volume h3{margin:8px 0 5px}.volume strong{padding-top:13px}.volume p{font-size:13px}
   .volume .spot{max-width:155px;right:3%}
-  .topic-intro{position:relative;padding:0 0 26px}.topic-intro .spot{width:25%;max-width:95px;position:absolute;right:1%;top:0}
+  .topic-intro{position:relative;padding:0 0 26px}.topic-intro .spot{width:25%;max-width:95px;position:absolute;right:4%;top:0}
   .topic-intro h1{font-size:clamp(30px,8vw,40px);margin-bottom:16px}
   .topic-intro .eyebrow{justify-content:start;font-size:10px;letter-spacing:0}
   .topic-intro .actions{margin-top:18px}
