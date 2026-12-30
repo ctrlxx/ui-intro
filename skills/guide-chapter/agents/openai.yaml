@@ -1,0 +1,4 @@
+interface:
+  display_name: "设计图鉴 · 新增章节"
+  short_description: "为交互设计图鉴增加完整章节，自动接入目录、进度、索引和离线版"
+  default_prompt: "用 $guide-chapter 为图鉴添加一章「表单设计」，从一张报名表讲起。"

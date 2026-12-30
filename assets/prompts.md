@@ -1,4 +1,10 @@
-插图由内置 image_gen 生成，均保留透明背景。页面使用 CSS 按格显示章节图。
+两张透明 PNG 是内置 image_gen 生成的原稿，保留供重新导出。网页使用透明 WebP，按 3 × 2 格裁切目录图。下列文件均以同名 PNG 原稿按比例缩放，导出时使用 WebP 质量 80，透明通道量化到 32 级。
+
+| 发布用图 | 像素尺寸 | 用途 |
+| --- | --- | --- |
+| `guide-small.webp` | 660 × 440 | 屏宽不超过 660 px 的网页首页 |
+| `guide.webp` | 1020 × 680 | 其他网页首页和单文件版 |
+| `chapters.webp` | 960 × 640 | 前六章题图共用，单格 320 × 320 |
 
 ## guide.png
 A single complete isolated wide horizontal editorial illustration with a fully transparent background, for the hero of a hip illustrated graphic design field guide. Aspect ratio 3:2 or wider. A joyful, oversize cobalt ultramarine blue hardcover book mascot striding briskly toward the right. The book is CLOSED and upright, front cover facing us at a slight angle, substantial ivory page stack with a red bookmark protruding from the top, huge expressive pair of tall cream cartoon oval eyes with black pupils, wide open delighted smiling mouth, black rubber hose limbs, white cartoon gloves and big white retro sneakers with black soles. One raised glove on our right holds up a LARGE round magnifying glass with bright yellow rim, small white shine and pale icy blue clear lens in front of a floating white miniature browser UI window with three black dots, vivid coral pink title bar, purple image pictogram with stylized black mountain, 2 short black lines of content, and a big graphic white arrow cursor pointing diagonally up. His other arm swings back naturally. A lively, balanced silhouette. On left floating in space a lavender square type tile with black "Aa" at a jaunty angle, three small fanned rectangular colour swatches in pink yellow and blue. A few little black ink action lines, sparkles in bright butter yellow and black, dashed curved trail for movement and tiny black grounding oval under feet. Wide composition, full body, nothing cropped. High end mid-century rubber hose cartoon meets modern European graphic design magazine illustration. Bold smooth slightly imperfect hand inked pure black outlines of consistent weight and flat vivid spot colors. Crisp charming polished vector-like 2D with a hint of printed stipple shading in shadows only. No gradients, no 3d, no glow. No lettering other than Aa, no watermark, no background color, no backdrop shape, no frame, transparent outside the drawing.
