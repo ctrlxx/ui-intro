@@ -1,0 +1,121 @@
+/* Illustrations and controls for the bakery lessons */
+.lab{
+  --line:1.7px solid #20201e;--blue-lab:#284ed8;
+  background-color:var(--sheet);background-image:radial-gradient(#211a151a 1px,transparent 1.1px);background-size:14px 14px;
+  padding:clamp(16px,4.2%,32px);border-radius:18px;color:#20201e;container-type:inline-size;
+  font-size:15px;line-height:1.5;text-align:center;display:grid;grid-template-columns:minmax(0,1fr);gap:16px
+}
+.bun{display:block;width:96px;flex-shrink:0}
+.lv-panel{border:var(--line);box-shadow:3px 4px #20201e;background:#fffefa;border-radius:17px;padding:22px;width:100%;max-width:437px;margin:2px auto 6px}
+.lv-pick{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.lv-pick button,.lv-buy{font-size:14px;font-weight:650;line-height:1.4;min-height:42px;border:var(--line);background:#fffefa;border-radius:24px;padding:8px 17px}
+.lv-pick button[aria-pressed=true],.lv-buy{background:#20201e;color:white}
+.lv-pick button:hover,.lv-buy:hover{box-shadow:1px 2px #20201e}
+.lv-slide{display:flex;align-items:center;margin:auto;gap:13px;width:min(100%,440px);font-size:14px;font-weight:600}
+.lv-slide input{flex:1;min-width:40px;margin:0;cursor:pointer;accent-color:#222;max-width:100%;height:24px}
+.lv-slide output{font:600 13px/1.7 ui-monospace,monospace;min-width:63px;background:#ffffffbd;border-radius:6px;border:1px solid #21212133;padding:1px 5px}
+.lv-shop,.lv-brow,.lv-menu>div,.lv-time span,.lv-print p,.lv-party,.lv-color,.lv-photo,.lv-icons,.lv-flight,.lv-inks,.lv-palette{display:flex;align-items:center;justify-content:space-between}
+.lv-order{max-width:380px}
+.lv-shop{border-bottom:1px dashed #88888a;padding-bottom:14px;font-size:13px}
+.lv-shop small{font-weight:800;font-size:15px}
+.lv-brow{text-align:left;gap:14px;margin:20px 0}
+.lv-brow .bun{background:#ffecbe;border-radius:14px;padding:6px;width:80px}
+.lv-brow b,.lv-brow strong,.lv-photo b{font-size:20px}
+.lv-brow strong{margin-left:auto}
+.lv-brow p,.lv-photo p{font-size:13px;color:#64645e;line-height:1.7}
+.lv-buy{width:100%;border-radius:11px;font-size:16px}
+.lv-msg{margin-top:14px;color:#4e514f;font-size:14px;min-height:42px}
+.lv-msg b{color:#156c49}
+.mini{display:flex;gap:12px;margin:18px 0 4px}
+.mini>span{flex:1;display:grid;place-items:center;border:1.4px solid var(--ink);border-radius:10px;font-weight:650;font-size:15px;background:#fffefa;padding:12px 3px;text-align:center;line-height:1.55}
+.mini>span:nth-child(2){background:var(--tint)}
+.mini small{font:700 11px/1.4 ui-monospace,monospace;display:block;margin-bottom:4px}
+.lv-ticket{max-width:324px;display:grid;align-content:center;min-height:254px;gap:15px;font-size:18px;font-weight:660}
+.lv-ticket div:last-child{padding-top:15px;border-top:1px dashed #83837c}
+.lab:not([data-mode="0"]) .lv-ticket{font-size:15px;font-weight:500}
+.lab[data-mode="1"] .lv-ticket div:first-child{font-size:29px;font-weight:850;color:#de4310}
+.lab[data-mode="2"] .lv-ticket strong{font:850 64px/.91 system-ui;color:var(--blue-lab);letter-spacing:-.055em}
+.lv-rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lv-rack>div{display:grid;justify-items:center;align-content:center;gap:8px;padding:14px 0;border-radius:11px}
+.lv-rack .bun{width:84%}
+.lv-rack span{background:#ffe389;border:1.5px solid;border-radius:8px;padding:3px 8px;min-width:54%;font-weight:700;transition:transform .25s}
+.lab[data-mode="0"] .lv-rack span{transform:translate(-75%,15px) rotate(-6deg)}
+.lab[data-mode="0"] .lv-rack>div:first-child span{transform:translate(-25%,9px) rotate(6deg)}
+.lab[data-mode="2"] .lv-rack>div{background:#dff1e7}
+.lv-menu{position:relative}
+.lv-menu>div{gap:15px;padding:4px 0;transition:margin .25s}
+.lv-menu .bun{width:48px}
+.lv-menu span{margin-left:auto;font:650 17px/1.5 ui-monospace,monospace}
+.lab[data-mode="0"] .lv-menu>div{margin-left:var(--n);margin-right:calc(12% - var(--n))}
+.lab[data-mode="2"] .lv-menu:before,.lab[data-mode="2"] .lv-menu:after{content:"";position:absolute;inset:0;border-inline:1px dashed #355afa}
+.lab[data-mode="2"] .lv-menu:after{left:63px;right:31px}
+.lv-time{padding:4px;text-align:left}
+.lv-time section{display:grid;gap:var(--a)}
+.lv-time section+section{margin-top:var(--b)}
+.lv-time b{font-size:19px;color:var(--blue-lab)}
+.lv-time strong{font-variant-numeric:tabular-nums}
+.lv-style{padding:0;max-width:438px}
+.lv-party,.lv-print{min-height:214px;border-radius:16px;padding:22px}
+.lv-party{background:#ffdf84;text-align:left;gap:6px}
+.lv-party b,.lv-print>b{display:block;font-weight:850;font-size:clamp(24px,5cqw,34px);line-height:1.2;margin:12px 0;color:#922909;letter-spacing:-.03em}
+.lv-party .bun{width:32%;transform:rotate(13deg)}
+.lv-print{display:none;text-align:left;border-left:10px solid #ffcd44}
+.lv-print p{padding:6px 0;border-top:1px solid #aaa;font-size:17px}
+.lv-print>b{color:#1e1d19}
+.lab[data-mode="1"] .lv-party,.lab[data-mode="0"] .lv-print{display:none}
+.lab[data-mode="1"] .lv-print{display:block}
+.lv-text{text-align:left}
+.lv-text b{font-size:26px}
+.lv-text p{margin-top:15px}
+.lv-color{text-align:left;border-radius:12px;padding:20px;gap:8px}
+.lv-color b{font-size:clamp(26px,7cqw,44px)}
+.lv-color p{font-weight:600}
+.lv-color i{display:block;margin-top:20px;width:50%;height:8px;border-radius:10px}
+.lv-color span{border-radius:50%;width:41%;aspect-ratio:1;display:grid;place-items:center}
+.lv-color .bun{width:85%}
+.lv-palette{padding:15px 0 10px;gap:5px}
+.lv-palette span{height:35px;flex:1;border-radius:6px;border:1px solid #0001}
+.lv-hsl{font-family:ui-monospace,monospace}
+.lv-sample{border-radius:10px;padding:26px 9px;font-size:16px;border:1px solid #d7d7d7}
+.lv-inks{margin:20px 0;gap:12px;justify-content:center}
+.lv-inks label{display:flex;gap:9px;align-items:center}
+.lv-inks input{width:56px;height:42px;padding:0;border:1px solid #d7d7d7;border-radius:6px;cursor:pointer;background:white}
+.lv-grade{display:grid;gap:5px}
+.lv-grade strong{font-size:33px;letter-spacing:-.03em}
+.lv-grade small{font-family:ui-monospace,monospace}
+.lv-grid{max-width:none;padding:0;box-shadow:none;background:none;border:0}
+.lv-window{width:100%;margin:0 auto 16px;min-width:min(162px,100%);background:white;border:var(--line);box-shadow:2px 3px #20201e;border-radius:12px;overflow:hidden}
+.lv-window>div:first-child{display:flex;gap:4px;padding:9px 12px;border-bottom:var(--line);background:#fff4bf}
+.lv-window i{width:7px;height:7px;border-radius:50%;background:#20201e}
+.lv-loaves{padding:3%;display:grid;gap:2%;row-gap:8px}
+.lv-loaves>div{background:#fff3d9;border-radius:8px;padding:6px 0;display:grid;justify-items:center;font-size:clamp(10px,2.5cqw,14px);font-weight:650}
+.lv-loaves .bun{width:min(75%,74px)}
+.lv-photo{background:#ffe1e7;border-radius:12px;padding:19px;flex-direction:column;gap:10px}
+.lv-photo .bun{width:120px}
+.lab[data-mode="2"] .lv-photo{flex-direction:row;justify-content:center;text-align:left}
+.lab[data-mode="2"] .lv-photo .bun{width:65px}
+.lv-icons{padding:20px 4px 0;min-height:65px}
+.lv-icons span{display:flex;align-items:center;justify-content:center;gap:6px;flex:1}
+.lab[data-mode="0"] .lv-icons b{display:none}
+.lv-flight{position:relative;padding:24px 10px}
+.lv-bun{width:29%;position:relative;z-index:1}
+.lv-bun svg{width:100%}
+.lv-cart{display:grid;justify-items:center;background:#ebe8fa;border-radius:18px;padding:16px 10px;font-weight:600;gap:8px}
+.lv-cart.got{background:#ffdf7a}
+.lv-flight+p{margin:0 0 14px}
+@container (max-width:390px){
+  .lv-panel:not(.lv-style,.lv-grid){padding:14px}
+  .lv-pick{gap:5px}.lv-pick button{padding:7px 10px;font-size:13px}
+  .lv-brow{gap:8px}.lv-brow .bun{width:22%}.lv-brow b,.lv-brow strong{font-size:16px}
+  .lv-brow p{font-size:12px}.lv-shop small{font-size:14px}
+  .lv-rack{gap:5px;font-size:13px}
+  .lv-menu>div{gap:7px;font-size:14px}.lv-menu .bun{width:35px}.lv-menu span{font-size:14px}
+  .lab[data-mode="2"] .lv-menu:after{left:42px;right:25px}
+  .lv-party{padding:14px}.lv-party p{font-size:12px}
+  .lv-icons span{flex-direction:column;font-size:13px}
+  .lv-photo,.lv-color{padding:12px}
+  .lv-inks{gap:9px;font-size:13px}.lv-inks input{width:40px}
+  .lv-slide{gap:7px}
+}
+@media(max-width:480px){.mini{gap:6px}.mini>span{font-size:13px}}
+
