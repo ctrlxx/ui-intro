@@ -86,8 +86,9 @@
 .sys-trial { max-width:404px }
 .sys-trial .sys-action { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap }
 .sys-trial .sys-again { min-height:44px; text-decoration:underline; text-underline-offset:4px }
+.sys-trial .sys-do { min-width:7.5em }
 .sys-trial .sys-do[aria-disabled=true] { color:#363330; background:#e5e2df }
-.sys-trial .sys-notice { padding:12px; border-radius:12px; background:#f3f3f0; font-size:14px }
+.sys-trial .sys-notice { --book-size:40px; display:flex; align-items:center; gap:10px; min-height:68px; padding:12px; border-radius:12px; background:#f3f3f0; font-size:14px }
 .sys-trial .sys-notice[data-result=ok] { background:#d9f9da }
 .sys-trial .sys-notice[data-result=lost] { background:#ffebd8 }
 @container (max-width:360px) {
@@ -471,7 +472,7 @@
             <button type="button" class="sys-again">重新演示</button>
           </div>
         </div>`),
-      mount(root) {
+      mount(root,flip) {
         const go = root.querySelector('.sys-do'), msg = root.querySelector('.sys-notice');
         const due = root.querySelector('.sys-due');
         const labels = root.querySelectorAll('.sys-timeline span');
@@ -490,6 +491,8 @@
             check:'正在读取借阅记录……',
             ok:'续借成功。请在 5 月 25 日或之前归还。'
           })[phase];
+          if (step === 1) msg.insertAdjacentHTML('afterbegin',flip);
+          go.setAttribute('aria-busy', step === 1);
           go.setAttribute('aria-disabled', !['ready','lost'].includes(phase));
           go.textContent = ({ready:'续借 7 天',wait:'办理中…',lost:'查借阅记录',check:'查询中…',ok:'已续借 ✓'})[phase];
         }
@@ -504,6 +507,7 @@
           }, 1150);
         });
         switchDemo(root,i => { mode = i; reset(); });
+        return () => clearTimeout(timer);
       },
       caption:'分别在两种情况下办理续借。图中假设图书馆都已记账，第二次只丢了回信。试着查记录，看新日期究竟是哪天。',
       sections:[

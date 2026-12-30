@@ -7,9 +7,49 @@
   <title>小百科 · 设计与智能体</title>
   <meta name="description" content="和小满一起读小百科。走进设计小百科与智能体小百科，用插图、动手实验、随堂小测和生活练习解答身边的问题。">
   <link rel="icon" href="assets/book.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="labs.css">
-  <link rel="stylesheet" href="agents.css">
+  <!-- 首张书页不依赖外部样式或脚本。小节、搜索和实验复用这幅画。 -->
+  <style>
+    body{margin:0;background:var(--paper,#faf9f4)}
+    body:has(#opening) :is(.top,.skip){display:none}
+    #opening{box-sizing:border-box;display:grid;justify-items:center;align-content:center;min-height:88vh;min-height:88svh;padding:20px;color:var(--ink,#191a1b);font:700 19px/1.6 system-ui,sans-serif;text-align:center}
+    #opening p{margin:12px 0 4px}
+    #opening b{background:linear-gradient(transparent 68%,#ffdb39 68%);font-weight:850}
+    #opening button{border:0;background:none;color:#2449d6;font:500 14px/1.5 system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:12px}
+    .flip{display:block;flex:none;width:var(--book-size,32px);height:auto;pointer-events:none}
+    #opening .flip{--book-size:clamp(140px,32vw,180px)}
+    .flip-page{transform-origin:72px 46px;transform:scaleX(.72) skewY(-20deg)}
+    .flip-star{transform-origin:14px 17px}
+    @media(prefers-reduced-motion:no-preference){
+      #opening:not(.failed,:focus-within){animation:show-wait .16s .1s backwards}
+      .flip-page{animation:turn-page var(--turn,1.25s) ease-in-out infinite}
+      .flip-eyes{animation:follow-page var(--turn,1.25s) ease-in-out infinite}
+      .flip-star{animation:page-spark var(--turn,1.25s) ease-out infinite}
+      .flip-book{animation:page-lift var(--turn,1.25s) ease-in-out infinite}
+      @supports(d:path("M0 0H1")){
+        .flip-page{transform:none;animation-name:curl-page}
+      }
+    }
+    @keyframes show-wait{from{opacity:0}}
+    @keyframes turn-page{
+      0%,8%{transform:scaleX(1)}
+      28%{transform:scaleX(.76) skewY(-23deg);animation-timing-function:ease-in}
+      46%{transform:scaleX(0) skewY(-31deg);animation-timing-function:ease-out}
+      68%{transform:scaleX(-.97) skewY(-4deg)}
+      79%,100%{transform:scaleX(-1)}
+    }
+    /* 书脊固定，先提起右页，再让弯曲的纸边掠过书脊，落到左侧。 */
+    @keyframes curl-page{
+      0%,8%{d:path("M72 46Q96 29 120 31L120 81 72 98Z")}
+      29%{d:path("M72 46Q88 16 109 10L108 63 72 98Z");animation-timing-function:ease-in}
+      46%{d:path("M72 46Q62 23 75 5L75 58 72 98Z");fill:#ffeba0;animation-timing-function:ease-out}
+      68%{d:path("M72 46Q52 21 27 23L27 73 72 98Z")}
+      79%,100%{d:path("M72 46Q48 29 24 31L24 81 72 98Z")}
+    }
+    @keyframes follow-page{0%,18%,100%{transform:translateX(3px)}60%,78%{transform:translateX(-3px)}}
+    @keyframes page-lift{44%{transform:translateY(-3px)}73%{transform:translateY(1px)}}
+    @keyframes page-spark{0%,38%,100%{transform:scale(.62)}66%{transform:scale(1.14) rotate(-12deg)}}
+    .failed .flip *{animation:none}
+  </style>
   <script data-online>
     if (!location.hash || location.hash === '#home') {
       const cover = document.createElement('link')
@@ -18,22 +58,73 @@
       cover.href = window.matchMedia?.('(max-width: 660px)').matches ? 'assets/guide-small.webp' : 'assets/guide.webp'
       document.head.append(cover)
     }
-    window.addEventListener('error',event=>{
-      if (event.target.matches?.('script[src="outline.js"],script[src="app.js"]')) {
-        document.querySelector('#content .pending').firstChild.textContent = '小百科未能打开，请检查网络。'
+    // 样式表即使请求失败也可能有 sheet。等每张表的 load，避免错误通知落在启动之后。
+    function openingFailed(){
+      const opening=document.getElementById('opening')
+      if(!opening || opening.classList.contains('failed'))return
+      opening.classList.add('failed')
+      opening.querySelector('p').textContent='小百科未能打开，请检查网络后重试。'
+    }
+    window.bookStyles=new Promise(resolve=>{
+      const ready=new Set()
+      function check({target,type}){
+        if(type==='error'){
+          if(!target.matches?.('link[rel="stylesheet"],script[src="outline.js"],script[src="app.js"]'))return
+          openingFailed()
+        }else{
+          if(target.matches?.('link[rel="stylesheet"]'))ready.add(target)
+          if(document.readyState==='loading' || ready.size!==document.querySelectorAll('link[rel="stylesheet"]').length)return
+        }
+        document.removeEventListener('load',check,true)
+        document.removeEventListener('error',check,true)
+        document.removeEventListener('DOMContentLoaded',check)
+        resolve()
       }
-    },true)
+      document.addEventListener('load',check,true)
+      document.addEventListener('error',check,true)
+      document.addEventListener('DOMContentLoaded',check)
+    })
+    // 静态托管也可能返回空脚本。阅读器若已接手，开场画面就已移除。
+    window.addEventListener('load',openingFailed,{once:true})
   </script>
 </head>
 <body>
   <a class="skip" href="#content">跳到正文</a>
   <header class="top"><div class="wrap topbar" id="bar"></div><div id="meter"></div></header>
   <main id="content" tabindex="-1">
-    <noscript>请在浏览器启用 JavaScript 后打开小百科。</noscript>
-    <div class="wrap pending" role="status">正在打开小百科… <button type="button" onclick="location.reload()">重新加载</button></div>
+    <noscript><style>#opening{display:none}</style>请在浏览器启用 JavaScript 后打开小百科。</noscript>
+    <div id="opening">
+      <svg class="flip" aria-hidden="true" viewBox="0 0 144 116" fill="#fffdf3" stroke="#191a1b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="72" cy="109" rx="41" ry="3" fill="#191a1b" stroke="none" opacity=".14"/>
+        <path class="flip-star" fill="#ffdb39" d="M14 6q1 10 10 11-9 1-10 11Q13 18 4 17q9-1 10-11Z"/>
+        <path d="m122 17 5-8m3 16 9-3" fill="none"/>
+        <g class="flip-book">
+          <path fill="#ffdb39" d="M19 38Q44 33 72 50Q100 33 125 38V84L72 99 19 84Z"/>
+          <path d="M24 31Q48 29 72 46Q96 29 120 31V81L72 98 24 81Z"/>
+          <path class="flip-page" d="M72 46Q96 29 120 31V81L72 98Z"/>
+          <path fill="#325dfb" d="M15 44Q40 41 72 57Q104 41 129 44V89Q100 87 72 103Q44 87 15 89Z"/>
+          <path d="M72 57v46"/>
+          <path fill="#ff856b" d="M100 46V26l10-2v20l-5-4Z"/>
+          <g stroke="none">
+            <ellipse cx="51" cy="68" rx="11" ry="14"/><ellipse cx="93" cy="68" rx="11" ry="14"/>
+            <g class="flip-eyes" fill="#191a1b">
+              <ellipse cx="51" cy="69" rx="5.5" ry="9"/><ellipse cx="93" cy="69" rx="5.5" ry="9"/>
+              <path stroke="#fff" stroke-width="3.5" d="M53 64h.1M95 64h.1"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+      <p role="status">正在打开<b>小百科</b>…</p>
+      <button type="button" onclick="location.reload()">重新加载</button>
+    </div>
   </main>
+  <div id="reading-state" role="status"></div>
   <dialog id="panel" aria-labelledby="panel-title"></dialog>
   <div id="notice" role="status"></div>
+  <!-- 放在开场画面之后，样式下载期间也能绘制首帧。后面的普通脚本仍等样式就绪。 -->
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="labs.css">
+  <link rel="stylesheet" href="agents.css">
   <script>window.book = {}</script>
   <template id="book-sources">
     <script src="chapters/vision.js"></script>

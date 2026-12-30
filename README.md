@@ -72,3 +72,5 @@ node skills/guide-check/scripts/check.mjs
 [网页入口](./index.html) 先加载轻量目录，按屏宽选一张 WebP 封面，翻到正文才请求相应的章节。前六章按共用插图分组，第七章起每章单独加载。搜索先显示标题、篇名和中英文术语等匹配，随后按需获取全文索引。静态托管源码时保留 `assets/`、`chapters/`、`app.js`、`outline.js`、`search-text.js`、`style.css`、`labs.css` 和 `agents.css` 的相对位置。也可以单独托管构建后的 HTML。
 
 用浏览器分别检查源码入口和断网打开的单文件，重点测试跨板块翻页、移动端菜单、实验重置、旧存档和笔记导出。按[验收指南](skills/guide-check/SKILL.md)核对慢速切章、图片失效、加载重试与正文搜索。
+
+可选的[加载回归检查](./tests/loading.mjs)使用本机 Chrome 和 `playwright-core`。安装后运行 `node tests/loading.mjs`，脚本会拦截测试地址的请求，暂停样式、脚本与全文索引，核对翻页、失败重试、快速换节、键盘焦点、减少动态效果和断网阅读。阅读与上面的构建命令都不依赖浏览器测试工具。

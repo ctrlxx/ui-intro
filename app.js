@@ -1,5 +1,6 @@
-(() => {
+(async () => {
 'use strict'
+if(window.bookStyles)await window.bookStyles
 const $ = (selector,root=document) => root.querySelector(selector)
 const bar = $('#bar'), main = $('#content'), panel = $('#panel')
 const paths = {
@@ -21,7 +22,8 @@ const paths = {
 }
 const icon=(name,size=20)=>`<svg class="ico" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
 const chapters = window.chapters
-if(!chapters)return
+if(!chapters?.length || !window.terms || $('#opening.failed'))return
+const flip=$('#opening .flip').outerHTML
 const classes = chapters.flatMap(ch=>ch.lessons.map((item,j)=>({...item,ch,j,id:ch.n+'-'+(j+1)})))
 // 首页的两个入口都用小幅矢量画，打开设计目录才需要六格拼图。
 const designArt=`<svg viewBox="0 0 160 160" fill="#fffdf3" stroke="#1c2022" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
@@ -55,8 +57,21 @@ const lesson=id=>classes.find(c=>c.id===id)
 const pad=n=>String(n).padStart(2,'0')
 const slug=l=>pad(l.ch.n)+' / '+pad(l.j+1)
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const spot=n=>`<div class="spot spot-${n}" aria-hidden="true"><img src="assets/chapters.webp" width="960" height="640" alt="" loading="lazy" decoding="async" fetchpriority="low"></div>`
+const spot=n=>`<div class="spot spot-${n} art-wait" aria-hidden="true"><img src="assets/chapters.webp" width="960" height="640" alt="" loading="lazy" decoding="async" fetchpriority="low"></div>`
 const coverArt=c=>c.art?`<div class="spot chapter-art" aria-hidden="true">${c.art}</div>`:spot(c.n)
+
+// 图片只占自己的位置。拼图是装饰，失败时保留章卡上的文字和链接。
+function finishArt({target,type}){
+  if(target.tagName!=='IMG')return
+  const box=target.closest('.picture,.spot,.brand-art')
+  if(!box)return
+  box.classList.remove('art-wait')
+  box.classList.toggle('failed',type==='error')
+  $('.flip',box)?.remove()
+  if(type==='error')box.insertAdjacentHTML('beforeend',flip)
+}
+document.addEventListener('load',finishArt,true)
+document.addEventListener('error',finishArt,true)
 
 // 网页先用轻量目录。离线版已有完整正文，直接复用同步阅读路径。
 if (!window.addChapter) window.addChapter = ({key,lessons})=>{ window.book[key]=lessons }
@@ -66,7 +81,7 @@ function loadScript(src){
     const script=document.createElement('script')
     const pending=new Promise((resolve,reject)=>{
       script.src=src
-      script.onload=resolve
+      script.onload=()=>{script.remove();resolve()}
       script.onerror=()=>{
         requests.delete(src)
         script.remove()
@@ -81,22 +96,32 @@ function loadScript(src){
 async function loadChapter(ch){
   if(!ch.scripts)return
   const files=ch.scripts
+  const group=chapters.filter(c=>c.scripts?.at(-1)===files.at(-1))
+  // 静态托管有时会用成功状态返回空脚本。先验正文，再让共用图版读写正文对象。
+  function verify(withPlates){
+    for(const row of group){
+      const items=window.book[row.key]
+      if(items?.length===row.lessons.length && row.lessons.every((l,i)=>
+        items[i]?.title===l.title && typeof items[i].mount==='function' && (!withPlates||items[i].plate)))continue
+      files.forEach(src=>requests.delete(src))
+      throw new Error('章节和目录不一致 · '+row.key)
+    }
+  }
   // 旧图版读写正文对象，正文可以并行取回，图版需等正文注册完成。
   await Promise.all(files.slice(0,-1).map(loadScript))
   if(ch.topic==='agents'&&!window.agentLab){
     requests.delete(files[0])
     throw new Error('智能体实验画具未能加载')
   }
+  if(ch.topic==='design' && files.length>1)verify(false)
   await loadScript(files.at(-1))
-  const items=window.book[ch.key]
-  if(!items || items.length!==ch.lessons.length || items.some(item=>!item.mount||!item.plate)){
-    // 有些静态托管会对缺失的脚本返回成功状态。允许重试时重新获取整组文件。
-    files.forEach(src=>requests.delete(src))
-    throw new Error('章节和目录不一致 · '+ch.key)
+  verify(true)
+  // 共用图版的几章同时就绪。换到同组的另一章也可直接读，不再闪现占位。
+  for(const row of group){
+    row.lessons=window.book[row.key]
+    classes.filter(l=>l.ch===row).forEach(l=>Object.assign(l,row.lessons[l.j],{ch:row,j:l.j,id:l.id}))
+    delete row.scripts
   }
-  ch.lessons=items
-  classes.filter(l=>l.ch===ch).forEach(l=>Object.assign(l,items[l.j],{ch,j:l.j,id:l.id}))
-  delete ch.scripts
 }
 let state={view:'grid',recent:{},done:[],saved:[],notes:{},last:null,answers:{}}, persist=true
 const key='guide:v1'
@@ -116,7 +141,7 @@ function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{persis
 function topbar(page){
   const active=current?.ch.topic||page
   const nav=(id,title)=>`<a href="#${id}" ${id===active?'aria-current="page"':''}>${title}</a>`
-  bar.innerHTML=`<a class="brand" href="#home"><img src="assets/book.svg" width="42" height="42" alt="">小百科</a>
+  bar.innerHTML=`<a class="brand" href="#home"><span class="brand-art art-wait"><img src="assets/book.svg" width="42" height="42" alt="">${flip}</span>小百科</a>
     <nav aria-label="主导航">${nav('home','首页')}${nav('design','设计')}${nav('agents','智能体')}${nav('chapters','章节目录')}${nav('index','知识索引')}</nav>
     <div class="tools"><button class="search" data-do="search" aria-label="搜索全书">${icon('search',19)}<span>搜索知识点</span><kbd>${/Mac/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button>
       <a class="saved" href="#saved" aria-label="我的收藏与笔记" ${active==='saved'?'aria-current="page"':''}>${icon('bookmark',21)}<span>我的收藏</span></a>
@@ -161,7 +186,8 @@ function home(){
     <h1><span>小</span><b>百科<svg class="marker" viewBox="0 0 360 28" preserveAspectRatio="none" aria-hidden="true"><path d="M2 16Q166 -5 354 8L349 19Q225 9 17 27L19 23 4 25Z" fill="#ffdb39"/><path d="M12 20Q221 -1 359 12" fill="none" stroke="#ffdb39" stroke-width="4" stroke-linecap="round"/></svg><svg class="rays" viewBox="0 0 50 52" aria-hidden="true"><path fill="currentColor" d="M2 28 6 2l8 2-8 25ZM14 32 35 8l5 6-23 22ZM20 42l28-8v8l-27 4Z"/></svg></b></h1>
     <p>一张价目表，一张借条，能藏多少学问？<br>选一个好奇的问题，动手试出答案。</p>
     <div class="actions">${startLink()}${randomButton}</div>
-    </div><picture class="picture"><source data-online media="(max-width: 660px)" srcset="assets/guide-small.webp"><img src="assets/guide.webp" width="1020" height="680" alt="拿着放大镜探索新问题的蓝色小书" fetchpriority="high" decoding="async"></picture>
+    </div><div class="picture art-wait"><picture><source data-online media="(max-width: 660px)" srcset="assets/guide-small.webp"><img src="assets/guide.webp" width="1020" height="680" alt="拿着放大镜探索新问题的蓝色小书" fetchpriority="high" decoding="async"></picture>
+    ${flip}<button type="button" data-do="cover">重试插图</button></div>
   </section>
   <section id="chapters"><div class="section-head"><h2>${icon('stack',29)}探索板块</h2><a class="see-all" href="#chapters">全部 ${chapters.length} 章 ${icon('right',18)}</a></div>
   <div class="volumes">${topics.map(t=>`<a class="volume" style="--tint:${t.color}" href="#${t.id}">
@@ -203,14 +229,32 @@ function plate(l){
   const {title,art,caption}=l.plate
   return `<figure class="plate"><h3>${icon('search')} ${title}</h3><div>${art}</div><figcaption>${caption}</figcaption></figure>`
 }
-function read(l){
-  const pos=classes.indexOf(l), prev=classes[pos-1], next=classes[pos+1]
-  const terms=window.terms.filter(t=>t[3]===l.id)
+// 目录已经有标题、节号和收藏状态。正文抵达时不动读者正在使用的导航。
+function openReader(l){
   main.innerHTML=`<div class="wrap reader" style="--tint:${l.ch.color}"><aside class="toc">${sideNav(l)}</aside>
   <article>
   <div class="read-head"><button data-do="toc" class="chapter-tag">${icon('list',17)}${pad(l.ch.n)}　${l.ch.title}　/　${pad(l.j+1)}</button>
   <button data-do="mark" class="mark" aria-pressed="${state.saved.includes(l.id)}">${mark(l)}</button></div>
-  <h1>${l.title}</h1><p class="intro">${l.intro}</p>
+  <h1>${l.title}</h1></article></div>`
+  const currentLink=$('.toc a[aria-current]',main)
+  if(currentLink.offsetTop>$('.toc').clientHeight-60)$('.toc').scrollTop=currentLink.offsetTop-180
+  return $('article',main)
+}
+function waitingPage(article){
+  article.insertAdjacentHTML('beforeend',`<div class="lesson-wait">
+    <div class="intro outlines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="pending">${flip}
+      <p>正在载入本节图解和正文…</p>
+      <div><button type="button" data-do="retry" hidden>重新加载</button><a href="#chapters">返回目录</a></div>
+    </div>
+    <div class="outlines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </div>`)
+  return $('.lesson-wait',article)
+}
+function read(l,article){
+  const pos=classes.indexOf(l), prev=classes[pos-1], next=classes[pos+1]
+  const terms=window.terms.filter(t=>t[3]===l.id)
+  article.insertAdjacentHTML('beforeend',`<p class="intro">${l.intro}</p>
   <figure><div id="demo">${l.figure}</div><figcaption><b>图 ${l.id}</b> ${l.caption}</figcaption></figure>
   <div class="words">${l.sections.map(([head,body],i)=>`<section><h2><i>${pad(i+1)}</i>${head}</h2><p>${body}</p></section>${i===1?plate(l):''}`).join('')}</div>
   ${terms.length?`<div class="related">${terms.map(t=>`<button data-term="${window.terms.indexOf(t)}">${t[0]} ${icon('arrow',13)}</button>`).join('')}</div>`:''}
@@ -225,9 +269,8 @@ function read(l){
   ${l.sources.map(([name,url])=>`<a href="${safe(url)}" target="_blank" rel="noopener noreferrer">${name} ${icon('arrow',16)}</a>`).join('')}</details>
   <div class="turn"><a href="#${prev?.id||'chapters'}">${icon('left')}${prev?'上一节':'目录'}</a>
   <button class="action primary" data-do="next">${next?'读完，下一节':'完成阅读'}${icon(next?'right':'check')}</button></div>
-  ${next?`<p class="upnext">接下来　${next.ch!==l.ch?topicFor(next.ch.topic).title+' · '+next.ch.title+'　':''}${next.title}</p>`:''}
-  </article></div>`
-  if(l.mount) unmount=l.mount($('#demo'))
+  ${next?`<p class="upnext">接下来　${next.ch!==l.ch?topicFor(next.ch.topic).title+' · '+next.ch.title+'　':''}${next.title}</p>`:''}`)
+  if(l.mount) unmount=l.mount($('#demo'),flip)
   if(state.answers[l.id]!==undefined)answer(state.answers[l.id])
   $('#note').addEventListener('input',e=>{
     const val=e.target.value
@@ -235,8 +278,6 @@ function read(l){
     else delete state.notes[l.id]
     save();$('#hint').textContent=persist?'已保存到本机浏览器':'笔记仅暂存，请及时导出'
   })
-  const currentLink=$('.toc a[aria-current]')
-  if(currentLink.offsetTop>$('.toc').clientHeight-60)$('.toc').scrollTop=currentLink.offsetTop-180
 }
 function answer(n){
   const {quiz,id}=current, ok=quiz.answer===n
@@ -270,19 +311,31 @@ function library(notes){
     ${!notes?`<button aria-label="取消收藏 ${l.title}" data-remove="${l.id}">${icon('bookmark')}</button>`:''}</div>`).join(''):`<div class="empty">${icon(notes?'note':'bookmark',35)}<p>${notes?'在每节的「动手练一练」里写下第一条笔记吧。':'读到喜欢的内容时，点一下标题上方的「收藏」。'}</p><a href="#chapters" class="action">去逛目录 ${icon('right')}</a></div>`}
    <p class="muted">${persist?'阅读记录、答题、收藏与笔记只保存在当前浏览器。':'本浏览器未开启本地存储，记录会在刷新后消失。'}</p>${foot()}</div>`
 }
+let stopSearch
+panel.addEventListener('close',()=>{if(!panel.open)stopSearch?.()})
 function modal(title,body){
+  stopSearch?.()
   panel.innerHTML=`<div class="dialog-head"><h2 id="panel-title">${title}</h2><button aria-label="关闭" data-do="close">${icon('close')}</button></div>${body}`
   panel.showModal()
 }
 function search(){
-  modal('搜索全书',`<label class="field">${icon('search')}<input id="filter" type="search" autocomplete="off" aria-label="搜索知识点" placeholder="搜索章节、术语或案例" value="${safe(searchTerm)}" autofocus></label><div id="results"></div>`)
-  const input=$('#filter')
-  let timer
-  function update(failed=false){
+  modal('搜索全书',`<label class="field">${icon('search')}<input id="filter" type="search" autocomplete="off" aria-label="搜索知识点" placeholder="搜索章节、术语或案例" value="${safe(searchTerm)}" autofocus></label>
+    <div id="results"><div class="search-info"><p class="muted" role="status"></p><button type="button" hidden>重试</button></div><div class="hits"></div></div>`)
+  const input=$('#filter'), info=$('.search-info'), hits=$('.hits')
+  const message=$('p',info), retry=$('button',info)
+  let timer, revision=0, previous
+  stopSearch=()=>{
     clearTimeout(timer)
+    revision++
+    panel.replaceChildren()
+    stopSearch=null
+  }
+  function update(failed=false,immediate=false){
+    clearTimeout(timer)
+    const visit=++revision
     searchTerm=input.value
     const q=searchTerm.trim().toLowerCase()
-    const partial=!window.searchText && chapters.some(ch=>ch.scripts)
+    const partial=q && !window.searchText && chapters.some(ch=>ch.scripts)
     const score=l=>{
       const t=topicFor(l.ch.topic)
       const list=[l.title,window.terms.filter(term=>term[3]===l.id).flat().join(' '),l.ch.title,
@@ -292,21 +345,45 @@ function search(){
       return list.findIndex(s=>s.toLowerCase().includes(q))
     }
     const res=q?classes.map(l=>[l,score(l)]).filter(([,s])=>s>=0).sort((a,b)=>a[1]-b[1]).map(([l])=>l):[]
-    const message=partial?(failed?'部分正文未载入，点击重试或查看已有结果':'正在搜索全文，先显示已找到的小节'):res.length?'找到 '+res.length+' 个小节':'没有匹配的小节，试试「色彩」或「智能体」。'
-    $('#results').innerHTML=q?`<p class="muted" aria-live="polite">${message} ${failed?'<button type="button">重试</button>':''}</p>`+res.map(l=>`<a class="result" href="#${l.id}"><small>${slug(l)}</small>${l.title}${icon('right',16)}</a>`).join(''):`<p class="muted">试试这些关键词</p><div class="filters">${['视觉层级','对比度','Figma','智能体','上下文','Skill','工作流'].map(s=>`<button data-query="${s}">${s}</button>`).join('')}</div>`
-    if(!q||!partial)return
-    if(failed){$('#results button').onclick=()=>update();return}
-    const active=()=>panel.open && input.isConnected && input.value.trim().toLowerCase()===q
-    timer=setTimeout(async()=>{
-      if(!active())return
-      try{await loadScript('search-text.js')}catch{ /* 保留标题、术语和已载入的课文 */ }
-      if(!window.searchText)requests.delete('search-text.js')
-      if(active())update(!window.searchText)
-    },300)
+    const pending=partial&&!failed
+    if(pending && !$('.flip',info))info.insertAdjacentHTML('afterbegin',flip)
+    if(!pending)$('.flip',info)?.remove()
+    retry.hidden=!(failed&&partial)
+    if(!q)message.textContent='试试这些关键词'
+    else if(pending)message.textContent=res.length?'正在搜索全文，已找到的小节可以先看。':'正在搜索全文…'
+    else if(partial)message.textContent='部分正文未载入，可重试或查看已有结果。'
+    else message.textContent=res.length?'找到 '+res.length+' 个小节':'没有匹配的小节，试试「色彩」或「智能体」。'
+    // 补载只追加新命中，保留已显示链接的焦点和点击目标。
+    if(q!==previous)hits.replaceChildren()
+    previous=q
+    if(!q){
+      hits.innerHTML=`<div class="filters">${['视觉层级','对比度','Figma','智能体','上下文','Skill','工作流'].map(s=>`<button data-query="${s}">${s}</button>`).join('')}</div>`
+      return
+    }
+    const shown=new Set([...hits.children].map(a=>a.hash))
+    hits.insertAdjacentHTML('beforeend',res.filter(l=>!shown.has('#'+l.id)).map(l=>`<a class="result" href="#${l.id}"><small>${slug(l)}</small>${l.title}${icon('right',16)}</a>`).join(''))
+    if(!pending)return
+    const src='search-text.js'
+    async function fetchText(){
+      if(visit!==revision||!panel.open)return
+      try{await loadScript(src)}catch{ /* 保留标题、术语和已载入的课文 */ }
+      if(!classes.every(l=>typeof window.searchText?.[l.id]==='string')){
+        delete window.searchText
+        requests.delete(src)
+      }
+      if(visit===revision && panel.open)update(!window.searchText)
+    }
+    if(immediate||requests.has(src))fetchText()
+    else timer=setTimeout(fetchText,300)
   }
+  retry.onclick=()=>{input.focus({preventScroll:true});update(false,true)}
   update();input.focus();input.select()
   input.oninput=()=>update()
-  input.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter')$('.result')?.click()}
+  input.onkeydown=e=>{
+    if(e.isComposing)return
+    if(e.key==='Enter')$('.result',hits)?.click()
+    if(e.key==='Escape'){e.preventDefault();panel.close()}
+  }
 }
 let navigation=0
 async function route(){
@@ -314,6 +391,8 @@ async function route(){
   if(panel.open)panel.close()
   if(typeof unmount==='function')unmount()
   unmount=null
+  const reading=$('#reading-state')
+  reading.textContent=''
   const page=location.hash.slice(1)||'home'
   current=lesson(page)
   shelfTopic=null
@@ -323,17 +402,36 @@ async function route(){
   window.scrollTo(0,0)
   main.focus({preventScroll:true})
   if(current){
+    const article=openReader(current)
     if(!current.mount){
       $('#meter').style.width='0'
-      main.innerHTML=`<div class="wrap reader"><aside class="toc">${sideNav(current)}</aside><article><h1>${current.title}</h1><div class="pending" role="status">正在载入本节图解和正文… <a href="#chapters">返回目录</a></div></article></div>`
+      const active=()=>visit===navigation && location.hash==='#'+page
+      // 只推迟占位，绝不推迟请求或显示正文。
+      let waiting
+      const delay=setTimeout(()=>{
+        if(!active())return
+        article.setAttribute('aria-busy','true')
+        waiting=waitingPage(article)
+        reading.textContent='正在载入《'+current.title+'》的图解和正文。'
+      },110)
+      unmount=()=>clearTimeout(delay)
       try{await loadChapter(current.ch)}
       catch{
-        if(visit===navigation) $('.pending',main).innerHTML='本节没能加载。<button type="button" data-do="retry">重新加载</button> <a href="#chapters">返回目录</a>'
+        if(!active())return
+        waiting??=waitingPage(article)
+        waiting.classList.add('failed')
+        article.removeAttribute('aria-busy')
+        reading.textContent=$('.pending p',waiting).textContent='本节没能加载，请检查网络后重试。'
+        $('button',waiting).hidden=false
         return
-      }
-      if(visit!==navigation||location.hash!=='#'+page)return
+      }finally{clearTimeout(delay)}
+      if(!active())return
+      if(waiting?.contains(document.activeElement))main.focus({preventScroll:true})
+      waiting?.remove()
+      article.removeAttribute('aria-busy')
+      if(waiting)reading.textContent='已载入《'+current.title+'》。'
     }
-    state.last=current.id;state.recent[current.ch.topic]=current.id;save();read(current)
+    state.last=current.id;state.recent[current.ch.topic]=current.id;save();read(current,article)
   }
   else if(page==='index')index()
   else if(page==='saved'||page==='notes')library(page==='notes')
@@ -342,10 +440,16 @@ async function route(){
   updateMeter()
 }
 function updateMeter(){
-  $('#meter').style.width=(current?Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100:0)+'%'
+  $('#meter').style.width=(current?.mount?Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100:0)+'%'
 }
 const actions={
   close:()=>panel.close(),search,retry:route,up:()=>window.scrollTo(0,0),
+  cover:()=>{
+    const box=$('.picture')
+    box.classList.replace('failed','art-wait')
+    const img=$('img',box)
+    img.src=img.src
+  },
   menu:()=>modal('浏览小百科','<nav class="menu-links"><a href="#home">首页</a><a href="#design">设计小百科</a><a href="#agents">智能体小百科</a><a href="#chapters">章节目录</a><a href="#index">知识索引</a><a href="#saved">我的收藏</a><a href="#notes">我的笔记</a></nav>'),
   toc:()=>modal('全书目录',`<div class="toc pop">${sideNav(current)}</div>`),
   random:()=>{const rows=shelfTopic?.lessons||classes;location.hash=rows[Math.floor(Math.random()*rows.length)].id},

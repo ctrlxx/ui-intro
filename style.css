@@ -50,9 +50,25 @@ kbd{margin-left:auto;font:500 12px/20px system-ui;background:#f4f3ee;color:#5a5a
 .shuffle:hover svg{transform:rotate(-22deg)}
 .picture{position:relative;display:grid;place-items:center}
 .picture:before{content:"";position:absolute;inset:-9% -7%;background:radial-gradient(circle,#b6b8ca 1.1px, transparent 1.3px) 0 0/18px 18px;mask-image:radial-gradient(ellipse closest-side,#111 46%,transparent 115%);z-index:-1;opacity:.75}
-.picture img{display:block;width:98%;max-width:532px;height:auto;aspect-ratio:1.5}
-.pending{padding-block:32px;color:#525253}
-.pending button,.pending a{color:var(--blue);text-decoration:underline;padding:10px 6px;text-underline-offset:4px}
+.picture picture{width:98%;max-width:532px}
+.picture img{display:block;width:100%;height:auto;aspect-ratio:1.5}
+.brand-art{display:grid;place-items:center;position:relative}
+.brand-art img{display:block}
+.picture .flip,.brand-art .flip,.spot .flip{position:absolute;width:42%;max-width:144px}
+.brand-art .flip{width:100%}
+.picture button{display:none}
+.picture.failed{z-index:2;pointer-events:none}
+.picture.failed .flip{transform:translateY(-30%)}
+.picture.failed button{display:block;position:absolute;pointer-events:auto;top:55%;min-height:40px;padding:6px;color:var(--blue);font-size:13px;text-decoration:underline;text-underline-offset:4px}
+:is(.picture,.brand-art,.spot):is(.art-wait,.failed) img{opacity:0}
+.spot .flip{inset:25%;width:50%}
+.spot.art-wait::before{content:"";position:absolute;inset:19%;border-radius:55% 45% 50% 38%;background:#fff9;transform:rotate(-15deg)}
+@media(prefers-reduced-motion:no-preference){
+  .art-wait>.flip{animation:show-wait .2s .14s backwards}
+  .spot.art-wait::before{animation:paper-pulse 1.5s .12s ease-in-out infinite backwards}
+  .lesson-wait .outlines{animation:paper-pulse 1.5s ease-in-out infinite}
+  @keyframes paper-pulse{50%{opacity:.52}}
+}
 #chapters{background:linear-gradient(90deg,#96968f 55%,transparent 0) repeat-x left top/10px 1.3px;padding-top:30px;scroll-margin-top:0}
 .section-head{gap:16px;margin-bottom:23px}
 .section-head h2{gap:11px;font-weight:850;font-size:28px;letter-spacing:-.035em;-webkit-text-stroke:.35px}
@@ -102,6 +118,7 @@ footer{border-top:1px solid var(--rule);margin:56px 0 0;justify-content:space-be
 footer b{margin:0 6px;color:var(--blue)}
 footer button{gap:6px}
 /* Reading room */
+#reading-state{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .reader{display:grid;grid-template-columns:clamp(250px,22vw,298px) minmax(0,740px);gap:clamp(40px,6.2vw,96px);align-items:start;padding:40px 0 95px}
 .toc{position:sticky;top:114px;max-height:calc(100vh - 136px);padding:4px 18px 20px 2px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
 .toc-head,.read-head,.turn,.task>div,.collection-head,.shelf-item,.dialog-head,.term h3{justify-content:space-between}
@@ -128,6 +145,25 @@ article{min-width:0}
 .mark[aria-pressed=true] svg,.shelf-item button svg{fill:currentColor}
 article>h1,.inner h1{font-size:clamp(32px,3.1vw,44px);letter-spacing:-.04em;line-height:1.3;font-weight:860;margin:18px 0 16px}
 .intro{font-size:19px;line-height:1.8;color:#4b4c4a}
+.outlines i{display:block;height:1.8em;padding-block:.62em}
+.outlines i::before{content:"";display:block;height:.56em;background:#191a1b1a;border-radius:8px}
+.outlines i:last-child{width:66%}
+.intro.outlines i:nth-child(-n+2){display:none}
+.pending{--book-size:clamp(94px,14vw,132px);display:grid;justify-items:center;align-content:center;min-height:clamp(250px,35vw,344px);border-radius:18px;padding:24px 14px;text-align:center;margin:28px 0 12px;background:radial-gradient(#21252824 .9px,transparent 1px) 0 0/14px 14px,var(--tint)}
+.pending p{font-weight:650;line-height:1.6;margin:13px 0 4px;text-wrap:balance}
+.pending button,.pending a{display:inline-block;color:#183dbf;text-decoration:underline;padding:12px 10px;text-underline-offset:4px;font-size:14px}
+.pending button[hidden]{display:none}
+.pending+.outlines{font-size:17px}
+.pending+.outlines i:first-child{width:82%;font-size:14px}
+.pending+.outlines i:nth-child(2){width:38%;margin:26px 0 8px;font-size:22px}
+.lesson-wait.failed .outlines{display:none}
+.lesson-wait.failed .pending{min-height:220px;--book-size:78px}
+@media(max-width:700px),(min-width:941px) and (max-width:1060px){
+  .intro.outlines i:nth-child(2){display:block}
+}
+@media(max-width:420px){
+  .intro.outlines i:first-child{display:block}
+}
 article>figure{margin:28px 0 36px}
 article>figure>figcaption{font-size:14px;line-height:1.75;color:#61625e;margin-top:12px}
 article>figure>figcaption b{color:var(--blue);margin-right:6px}
@@ -204,9 +240,11 @@ dialog::backdrop{background:#16172366}
 .field{border:1.5px solid var(--ink);background:white;border-radius:11px;padding:0 14px;gap:10px}
 .field:focus-within{box-shadow:0 0 0 3px #234cf83b}
 .field input{outline:none;border:none;width:100%;height:48px;background:transparent;min-width:0}
-#results{margin-top:20px}
+dialog:has(#filter){margin-top:min(10vh,80px)}
+#results{margin-top:10px}
 #results .filters{margin:12px 0 0}
-#results .muted{margin-bottom:12px}
+.search-info{--book-size:38px;display:flex;align-items:center;gap:8px;min-height:48px;line-height:1.65}
+.search-info button{flex:none;min-height:44px;padding:6px 8px;font-size:14px;color:var(--blue);text-decoration:underline;text-underline-offset:4px}
 .result small{color:#555;flex:none}
 .end .spot{width:125px;float:right}
 .end .action{font-size:15px;min-height:45px;padding:0 15px}
@@ -243,7 +281,7 @@ dialog::backdrop{background:#16172366}
  .search{width:38px;height:38px;justify-content:center;padding:0;border:none;background:transparent}
  .search svg{width:22px;height:22px}.search span,kbd{display:none}
  .tools{gap:15px}
- .picture img{width:100%}.hero h1{font-size:5.8vw}
+ .picture picture{width:100%}.hero h1{font-size:5.8vw}
  .lead p{max-width:96%}.hero{padding:34px 0}
  .action,.action.primary{font-size:15px;min-height:45px;padding:0 14px;gap:8px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -298,6 +336,7 @@ dialog::backdrop{background:#16172366}
  article>h1{font-size:clamp(26px,6.9vw,34px);margin:12px 0}
  .intro{font-size:16px}.words p,.task p,.quiz>p,.end p{font-size:16px;line-height:1.86}
  article>figure{margin:20px 0 26px}
+ .pending{margin-top:20px;font-size:15px}
  .words h2,.task h2,.quiz h2{font-size:20px}
  .words section{margin-top:26px}.words i{font-size:13px;width:29px;line-height:29px}
  .plate h3{padding:10px 12px;font-size:16px}
