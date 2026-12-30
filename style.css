@@ -410,15 +410,19 @@ dialog::backdrop{background:#16172366}
 .words p a{color:#2245c0;text-decoration:underline;text-underline-offset:3px}
 
 .volume p{text-wrap:balance}
-/* 最后一排只有一张封面时，在余下的列中展开它的小节。 */
+/* 最后一排还有空位时，用余下的一列或两列展开末章小节。 */
 .quick-chapter{display:none}
 @media(min-width:781px){
-  .quick-chapter:nth-child(3n+2){display:grid;grid-column:span 2;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;padding:15px 22px;border:1px dashed #a4a49d;border-radius:18px;background:#fffef9}
+  .quick-chapter:is(:nth-child(3n+2),:nth-child(3n)){display:grid;gap:0 22px;padding:15px 22px;border:1px dashed #a4a49d;border-radius:18px;background:#fffef9}
+  .quick-chapter:nth-child(3n+2){grid-column:span 2;grid-template-columns:repeat(2,minmax(0,1fr))}
   .quick-chapter h4{grid-column:1/-1;align-self:center;margin:0;font-size:15px;color:var(--blue)}
   .quick-chapter .line{font-size:14px;gap:10px;min-height:46px;padding:6px 0}
   .quick-chapter .line span{font-size:12px}
+  .quick-chapter:nth-child(3n) .line{min-height:35px;padding:4px 0}
+  .quick-chapter:nth-child(3n) .line:not(:last-child){border-bottom:1px solid var(--rule)}
 }
 @media(min-width:781px) and (max-width:940px){
-  .quick-chapter:nth-child(3n+2){padding:12px;gap:0 13px}
+  .quick-chapter:is(:nth-child(3n+2),:nth-child(3n)){padding:12px;gap:0 13px}
+  .quick-chapter:nth-child(3n) h4{font-size:13px}
   .quick-chapter .line{gap:6px;font-size:13px}
 }
