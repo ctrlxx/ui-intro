@@ -1,0 +1,4 @@
+interface:
+  display_name: "设计图鉴 · 写作与查证"
+  short_description: "把设计原理、厂商规范和案例写成孩子能读懂的图解百科正文"
+  default_prompt: "用 $guide-writing 把这个交互原理讲给小学生，附上可验证的案例和练习。"

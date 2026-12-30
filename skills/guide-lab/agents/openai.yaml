@@ -1,0 +1,4 @@
+interface:
+  display_name: "设计图鉴 · 图解与互动"
+  short_description: "为设计图鉴的小节绘制随文图，编写离线可玩的交互实验并测试"
+  default_prompt: "用 $guide-lab 为这节配一幅静态解剖图和一个能反复比较的交互实验。"

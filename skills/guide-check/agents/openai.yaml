@@ -1,0 +1,4 @@
+interface:
+  display_name: "设计图鉴 · 验收与打包"
+  short_description: "核验图鉴的章节结构、资源链接、阅读流程与独立离线文件"
+  default_prompt: "用 $guide-check 检查本次新增章节，执行全书验收并打包离线版。"
