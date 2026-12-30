@@ -9,26 +9,45 @@
   <link rel="icon" href="assets/book.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="labs.css">
-  <link rel="preload" href="assets/guide.png" as="image">
+  <script data-online>
+    if (!location.hash || location.hash === '#home') {
+      const cover = document.createElement('link')
+      cover.rel = 'preload'
+      cover.setAttribute('as','image')
+      cover.href = window.matchMedia?.('(max-width: 660px)').matches ? 'assets/guide-small.webp' : 'assets/guide.webp'
+      document.head.append(cover)
+    }
+    window.addEventListener('error',event=>{
+      if (event.target.matches?.('script[src="outline.js"],script[src="app.js"]')) {
+        document.querySelector('#content .pending').firstChild.textContent = '图鉴未能打开，请检查网络。'
+      }
+    },true)
+  </script>
 </head>
 <body>
   <a class="skip" href="#content">跳到正文</a>
   <header class="top"><div class="wrap topbar" id="bar"></div><div id="meter"></div></header>
-  <main id="content" tabindex="-1"><noscript>请在浏览器启用 JavaScript 后打开这本交互图鉴。</noscript></main>
+  <main id="content" tabindex="-1">
+    <noscript>请在浏览器启用 JavaScript 后打开这本交互图鉴。</noscript>
+    <div class="wrap pending" role="status">正在打开设计图鉴… <button type="button" onclick="location.reload()">重新加载</button></div>
+  </main>
   <dialog id="panel" aria-labelledby="panel-title"></dialog>
   <div id="notice" role="status"></div>
   <script>window.book = {}</script>
-  <script src="chapters/vision.js"></script>
-  <script src="chapters/ux.js"></script>
-  <script src="chapters/systems.js"></script>
-  <script src="chapters/cases.js"></script>
-  <script src="chapters/practice.js"></script>
-  <script src="chapters/plates.js"></script>
-  <script src="chapters/plates-systems.js"></script>
-  <script src="chapters/plates-cases.js"></script>
-  <script src="glossary.js"></script>
-  <script src="chapters/catalog.js"></script>
-  <script src="chapters/psychology.js"></script>
+  <template id="book-sources">
+    <script src="chapters/vision.js"></script>
+    <script src="chapters/ux.js"></script>
+    <script src="chapters/systems.js"></script>
+    <script src="chapters/cases.js"></script>
+    <script src="chapters/practice.js"></script>
+    <script src="chapters/plates.js"></script>
+    <script src="chapters/plates-systems.js"></script>
+    <script src="chapters/plates-cases.js"></script>
+    <script src="glossary.js"></script>
+    <script src="chapters/catalog.js"></script>
+    <script src="chapters/psychology.js"></script>
+  </template>
+  <script src="outline.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

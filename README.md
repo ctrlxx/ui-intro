@@ -33,8 +33,8 @@
 | --- | --- |
 | [guide-chapter](skills/guide-chapter/SKILL.md) | 整章续写、追加小节、接入目录和索引 |
 | [guide-writing](skills/guide-writing/SKILL.md) | 把抽象规范讲清楚，查证案例、编写练习和小测 |
-| [guide-lab](skills/guide-lab/SKILL.md) | 设计可操作的主图和随文 SVG 图，检查键盘与触屏操作 |
-| [guide-check](skills/guide-check/SKILL.md) | 检查全书结构、核对阅读路径、生成离线版 |
+| [guide-lab](skills/guide-lab/SKILL.md) | 设计可操作的主图和随文 SVG 图，优化弱网图片，检查键盘与触屏操作 |
+| [guide-check](skills/guide-check/SKILL.md) | 检查全书结构、图片大小和弱网阅读路径，核对网页索引与离线版 |
 
 手工编辑时可参照[完整单节范例](skills/guide-chapter/assets/chapter.js)。它不在正式书目中。假设你已写好 `chapters/forms.js`，其中调用 `window.addChapter` 且 `key` 为 `forms`，在项目根目录运行以下命令。
 
@@ -48,10 +48,12 @@ node skills/guide-check/scripts/check.mjs
 
 ## 修改与发布
 
-源文件入口为 [index.html](./index.html)，可直接打开。静态托管时保留 `assets/`、`chapters/`、`app.js`、`glossary.js`、`style.css` 和 `labs.css` 的相对位置。也可以单独托管打包的 HTML。
+源文件入口为 [index.html](./index.html)，可直接打开。静态托管时保留 `assets/`、`chapters/`、`app.js`、`outline.js`、`search-text.js`、`style.css` 和 `labs.css` 的相对位置。也可以单独托管打包的 HTML。
+
+网页先打开轻量目录，手机和桌面按屏宽选用一张 WebP 封面。前六章按共用插图分组加载，第七章起每章单独加载。搜索会先匹配小节标题、章名与术语，稍后按需获取全文索引。单文件版包含所有内容，适合下载后离线阅读。
 
 第一、二章正文位于 `chapters/vision.js`，第三至六章依次是 `ux.js`、`systems.js`、`cases.js`、`practice.js`。前六章的随文插图位于 `chapters/plates*.js`。封面和前六章题图使用内置 image_gen 生成，[提示词与文件对应关系](./assets/prompts.md) 可供查阅。
 
 第七章的正文、互动、SVG 题图和随文图、术语均在 [chapters/psychology.js](./chapters/psychology.js) 中。用单文件版阅读时，可直接[跳到第七章](./UI-UE-设计图鉴.html#7-1)。
 
-修改源文件后在项目目录运行 `node build.mjs` 重新生成单文件版。生成过程不安装依赖，不会联网。
+修改源文件后运行 `node build.mjs` 更新 `outline.js`、`search-text.js` 和单文件版，再运行 `node skills/guide-check/scripts/check.mjs` 检查生成结果与图片大小。三个产物都由源稿生成，请勿直接修改。构建会执行本地书稿，只使用可信来源。生成过程不安装依赖，不会联网。

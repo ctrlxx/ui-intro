@@ -1,0 +1,113 @@
+// 项目脚本会在 Node 中执行。仅检查可信源文件，不联网，不安装依赖。
+import { readFileSync, statSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { Script } from 'node:vm'
+import { bundle, output, loadBook, outline, searchIndex } from '../../../build.mjs'
+
+const root = new URL('../../../', import.meta.url)
+const read = name => readFileSync(new URL(name,root), 'utf8')
+function requireThat(ok, msg) {
+  if (!ok) throw new Error(msg)
+}
+const text = value => typeof value === 'string' && value.trim().length > 0
+const vector = value => text(value) && /<svg\b[^>]*\bviewBox=/.test(value) && /<\/svg>/.test(value)
+function squareCover(value) {
+  if (!vector(value)) return false
+  const box=value.match(/<svg\b[^>]*\bviewBox=["']([^"']+)["']/)?.[1].trim().split(/[\s,]+/).map(Number)
+  return box?.length===4 && box.every(Number.isFinite) && box[2]>0 && box[2]===box[3]
+}
+// 仅检查加载媒体的常见字面量，保留读者主动打开的参考链接。
+const remote = /<(?:img|image|source|video|audio|iframe|script)\b[^>]*\s(?:src|srcset|poster|href|xlink:href)\s*=\s*["']?(?:https?:)?\/\/|url\(\s*["']?(?:https?:)?\/\//i
+const tuple = (value, len) => Array.isArray(value) && value.length === len && value.every(text)
+
+function checkLesson(item,id) {
+  const expect = (ok, msg) => requireThat(ok, id + ' · ' + msg)
+  for (const prop of ['title','intro','caption','task','figure']) expect(text(item[prop]),'缺少 '+prop)
+  expect(typeof item.mount === 'function','缺少 mount(root) 互动逻辑')
+  expect(Array.isArray(item.sections) && item.sections.length >= 2 &&
+    item.sections.every(p=>tuple(p,2)), 'sections 至少要有两组小标题和正文，插图显示在第二组之后')
+  const {plate,quiz,sources} = item
+  expect(text(plate?.title) && text(plate?.caption) && vector(plate?.art),'请补全 plate 标题、SVG 和图注')
+  expect(!remote.test(item.figure+plate.art),'图解依赖远程资源，请改为内嵌图片或本地 assets 文件')
+  expect(text(quiz?.q) && text(quiz?.why) && Array.isArray(quiz?.options) &&
+    quiz.options.length>=2 && quiz.options.length<=6 && quiz.options.every(text) &&
+    new Set(quiz.options).size===quiz.options.length, '请检查题干、选项和解析')
+  expect(Number.isInteger(quiz.answer) && quiz.answer>=0 && quiz.answer<quiz.options.length,'quiz.answer 越界，答案从 0 起算')
+  expect(Array.isArray(sources) && sources.length && sources.every(s=>tuple(s,2) &&
+    URL.canParse(s[1]) && /^https?:\/\//.test(s[1])), '来源需要名称和完整网页地址')
+}
+
+// 资源体积使用原始文件字节。按页面实际选择的单个封面计算，整张目录拼图只计一次。
+const bytes = name => statSync(new URL(name,root)).size
+const size = n => (n/1024).toFixed(1)+' KiB'
+function checkResources(index,book,manifest){
+  const initial=index.replace(/<template id="book-sources">[\s\S]*?<\/template>/,'')
+  const startup=[...initial.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
+  requireThat(startup.join(',')==='outline.js,app.js','首屏只启动 outline.js 和 app.js，章节脚本应放在书稿清单中')
+  requireThat(!/<link\b[^>]*\bas=["']image["']/i.test(initial),'请按路由和屏宽预加载首图，避免在正文页请求封面')
+  const styles=[...initial.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1])
+  const app=read('app.js')
+  new Script(app,{filename:'app.js'})
+  new Script(manifest,{filename:'outline.js'})
+  const shell=[initial,app,manifest,...styles.map(read)].join('\n')
+  const media=source=>new Set([...source.matchAll(/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:svg|png|jpe?g|webp)\b/gi)].map(m=>m[0]))
+  const all=[shell,...[...book.files].map(read)].join('\n')
+  requireThat(!/data:image\/[^;]+;base64,/i.test(all),'请把嵌入的位图放到 assets，由构建脚本生成离线数据')
+  for(const file of media(all)){
+    const length=bytes(file)
+    const limit=file==='assets/guide-small.webp'?64:100
+    requireThat(length<=limit*1024,file+' 为 '+size(length)+'，超过 '+limit+' KiB，请按实际展示尺寸压缩或拆分')
+  }
+  const base=Buffer.byteLength(index+app+manifest)+styles.reduce((n,f)=>n+bytes(f),0)
+  const images=[...media(shell)]
+  const total=skip=>base+images.reduce((sum,f)=>sum+(f===skip?0:bytes(f)),0)
+  const mobile=total('assets/guide.webp'), desktop=total('assets/guide-small.webp')
+  if(mobile>230*1024 || desktop>260*1024) console.warn('首页超过弱网复查线，请检查首屏新增资源和目录体积')
+  return '首页原始资源估算（含目录图）· 手机 '+size(mobile)+'，桌面 '+size(desktop)+'，轻量目录 '+size(Buffer.byteLength(manifest))
+}
+
+// 执行与构建相同的书稿清单。渲染和实际请求仍需在浏览器中检查。
+export function inspect(index) {
+  const book=loadBook(index)
+  const {chapters,terms}=book
+  requireThat(chapters?.length && Array.isArray(terms),'目录或术语未载入')
+  const routes=new Set(), keys=new Set(), names=new Set()
+  for(const ch of chapters){
+    requireThat([ch.key,ch.title,ch.desc,ch.color].every(text) && !keys.has(ch.key) &&
+      Array.isArray(ch.lessons) && ch.lessons.length,'章节资料缺漏或标识重复 · '+ch.key)
+    if(book.extensions.has(ch.key)){
+      requireThat(squareCover(ch.art) && !remote.test(ch.art),'封面需要正方形 viewBox 的离线 SVG · '+ch.key)
+      requireThat(Buffer.byteLength(ch.art)<=8192,'题图会进入首页目录，请精简至 8 KiB 以内 · '+ch.key)
+    }
+    keys.add(ch.key)
+    ch.lessons.forEach((item,i)=>{
+      const id=ch.n+'-'+(i+1)
+      checkLesson(item,id)
+      routes.add(id)
+    })
+  }
+  const uncovered=new Set(routes)
+  for(const t of terms){
+    requireThat(tuple(t,4) && routes.has(t[3]),'无效术语或小节编号 · '+t)
+    requireThat(!names.has(t[0]),'重复术语 · '+t[0])
+    names.add(t[0])
+    uncovered.delete(t[3])
+  }
+  requireThat(!uncovered.size,'缺少对应术语 · '+[...uncovered].join(', '))
+  const manifest=outline(book)
+  const report=checkResources(index,book,manifest)
+  const html=bundle(index)
+  requireThat(!remote.test(html) && !/<script\s+src=|<link rel="stylesheet"|\bassets\//.test(html),'离线文件仍有未嵌入的项目资源')
+  return {html, manifest, search:searchIndex(book), report, summary:chapters.length+' 章，'+routes.size+' 节，'+names.size+' 个术语'}
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const {html,manifest,search,report,summary}=inspect(read('index.html'))
+  if(!process.argv.includes('--source-only')){
+    requireThat(manifest===read('outline.js'),'网页目录与源文件不同，请运行 node build.mjs')
+    requireThat(search===read('search-text.js'),'全文索引与源文件不同，请运行 node build.mjs')
+    requireThat(html===read(output),'离线版与源文件不同，请运行 node build.mjs')
+  }
+  console.log(report+'，离线版 '+size(Buffer.byteLength(html)))
+  console.log('结构检查通过 · '+summary+(process.argv.includes('--source-only')?'（仅检查源码）':'，离线版已同步'))
+}
