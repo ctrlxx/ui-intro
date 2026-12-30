@@ -317,3 +317,78 @@ dialog::backdrop{background:#16172366}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* 小百科总览与分册目录 */
+.topbar nav{white-space:nowrap;gap:clamp(18px,2.55vw,38px)}
+.hero h1{font-size:clamp(62px,7vw,96px);line-height:1.12}
+.hero h1 b{margin-left:0}
+.see-all,.volume strong,.shelf-group h2 a,.toc-topic{display:flex;align-items:center;gap:8px;font-weight:700}
+.see-all,.toc-topic,.shelf-group h2 a:hover{color:var(--blue)}
+.see-all{margin-left:auto;min-height:40px}
+.volumes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.volume{position:relative;background:var(--tint);padding:28px 38% 28px 5%;border-radius:22px;border:2px solid;box-shadow:3px 4px var(--ink);display:flex;flex-direction:column;transition:.2s}
+.volume:hover{transform:translateY(-3px);box-shadow:4px 7px var(--ink)}
+.volume small{font:700 14px/1.55 ui-monospace,monospace;letter-spacing:.03em}
+.volume h3{font-size:clamp(25px,2.6vw,37px);margin:15px 0 7px;letter-spacing:-.04em;font-weight:900}
+.volume p,.topic-intro p{font-size:clamp(15px,1.2vw,18px);line-height:1.7;color:#363633}
+.volume strong{padding-top:25px;margin-top:auto}
+.volume .spot{width:34%;position:absolute;top:50%;right:1.5%;transform:translateY(-50%)}
+.book-page{padding-top:36px}
+.book-page>#chapters:first-child{padding-top:0;background:none}
+.section-head h1{font-size:clamp(21px,3vw,32px);letter-spacing:-.035em}
+.shelf-group+.shelf-group{margin-top:46px;border-top:1px dashed #a1a19c;padding-top:28px}
+.shelf-group h2{margin-bottom:17px;font-size:22px}
+.shelf-group h2 a{width:fit-content}
+.topic-intro{display:flex;justify-content:space-between;align-items:center;gap:32px;padding:8px 3% 38px 0}
+.topic-intro p{max-width:29em}
+.topic-intro h1{font-size:clamp(38px,4.5vw,60px);letter-spacing:-.045em;line-height:1.3;margin:10px 0}
+.topic-intro .spot{width:clamp(150px,21vw,234px);flex:none;position:relative}
+.topic-intro .spot:before{content:"";position:absolute;inset:5% -6%;background:var(--tint);border-radius:45% 55% 56% 44%;z-index:-1;transform:rotate(-20deg)}
+.toc-topic{font-size:14px;padding:12px 0}
+.toc details+.toc-topic{margin-top:12px;border-top:1px dashed var(--rule)}
+.filters.topics{margin-bottom:10px}
+.topics+ .filters{margin-top:10px}
+.filters.topics [aria-pressed=true]{background:var(--blue);border-color:var(--blue)}
+@media(max-width:1030px){
+  .topbar{gap:25px}.tools{gap:16px}.topbar nav{gap:18px}
+  .volume{padding-top:20px;padding-bottom:20px}.volume small{font-size:12px}
+}
+@media(max-width:850px){
+  .search{width:38px;padding:0;justify-content:center;background:none;border:none}
+  .search span,.search kbd{display:none}
+  .volumes{gap:16px}.volume p{font-size:14px}.volume strong{font-size:14px}
+}
+@media(max-width:740px){
+  .topbar{gap:16px}.topbar nav{font-size:14px;gap:15px}.tools{gap:9px}
+}
+@media(max-width:660px){
+  .tools{gap:4px}
+  .hero{position:relative;text-align:left;padding:30px 0 28px}
+  .hero .eyebrow{justify-content:start;font-size:10px;letter-spacing:.03em}
+  .hero h1{font-size:clamp(44px,13vw,62px);margin:14px 0 20px}
+  .hero .lead p{font-size:clamp(13px,3.6vw,16px)}
+  .hero .picture{width:43%;position:absolute;right:0;top:36%;transform:translateY(-60%)}
+  .hero .actions,.topic-intro .actions{justify-content:start;flex-wrap:wrap;gap:11px}
+  .actions .action{padding:0 clamp(10px,3vw,17px)}
+  .see-all{font-size:13px}
+  .volumes{grid-template-columns:1fr}
+  .volume{padding:17px 39% 18px 6%;border-radius:17px;box-shadow:2px 3px var(--ink)}
+  .volume h3{margin:8px 0 5px}.volume strong{padding-top:13px}.volume p{font-size:13px}
+  .volume .spot{max-width:155px;right:3%}
+  .topic-intro{position:relative;padding:0 0 26px}.topic-intro .spot{width:25%;max-width:95px;position:absolute;right:1%;top:0}
+  .topic-intro h1{font-size:clamp(30px,8vw,40px);margin-bottom:16px}
+  .topic-intro .eyebrow{justify-content:start;font-size:10px;letter-spacing:0}
+  .topic-intro .actions{margin-top:18px}
+  .topic-intro .action{font-size:14px}
+  .book-page{padding-top:25px}.shelf-group h2{font-size:18px}
+  .shelf-group+.shelf-group{margin-top:30px;padding-top:20px}
+}
+@media(min-width:480px) and (max-width:660px){
+  .hero .picture{width:38%;top:44%}
+  .hero .lead p{max-width:64%;font-size:14px}
+}
+@media(max-width:374px){
+  .volume small{font-size:11px}.volume p{font-size:13px}
+  .hero .lead p{font-size:12px}
+  .filters.topics button{padding-inline:10px}
+}

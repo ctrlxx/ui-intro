@@ -1,0 +1,46 @@
+/* 纸上实验台。题图和图注随正文排版。 */
+.ag-lab{background:radial-gradient(#21252827 .9px,transparent 1px) 0 0/14px 14px,var(--tint);color:#1d2122;padding:clamp(10px,4%,30px);border-radius:18px;line-height:1.6;font-size:15px;overflow-wrap:anywhere}
+.ag-board{border:2px solid;border-radius:16px;background:#fffdf6;max-width:575px;margin:auto;box-shadow:3px 4px #1d2122;padding:clamp(12px,3%,22px)}
+.ag-head,.ag-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ag-head strong{font-size:clamp(17px,2vw,20px);letter-spacing:-.02em}
+.ag-head small{flex:none;background:#1d2122;color:white;font-weight:650;border-radius:6px;padding:2px 7px}
+.ag-board>p{margin:5px 0 14px;color:#484945}
+.ag-display{display:grid;gap:10px;font-variant-numeric:tabular-nums}
+.ag-display svg{width:min(100%,420px);height:auto;display:block;margin:auto}
+.ag-slip,.ag-bars{border:1.5px solid;border-radius:12px;background:white;padding:10px 14px}
+.ag-slip>b{display:block;background:linear-gradient(transparent 55%,#ffe47e 55%);width:fit-content;font-size:16px}
+.ag-slip>div{padding-top:5px}
+.ag-slip>div+div{margin-top:5px;border-top:1px dashed #c5c5b8}
+.ag-slip strong{color:#1d46c6}
+.ag-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));gap:9px}
+.ag-duo .ag-slip+ .ag-slip>b{background:linear-gradient(transparent 55%,#ade5cf 55%)}
+.ag-bars>div{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;margin:4px 0}
+.ag-bars i{display:block;height:14px;background:#efeee7;border-radius:4px}
+.ag-bars i i{background:#4166ed}
+.ag-bars div:nth-child(even) i i{background:#158768}
+.ag-bars small{color:#585955}
+.ag-path{display:flex;gap:7px;list-style:none;padding:0;margin:0;flex-wrap:wrap}
+.ag-path li{flex:1 0 76px;text-align:center;font-size:14px;padding:9px 4px;border:1.5px dashed #84857e;border-radius:10px}
+.ag-path .past,.ag-path .now{border:1.5px solid;background:#c7f2df}
+.ag-path .now{background:#ffdf66;font-weight:750}
+.ag-path b{display:block;border:1px solid;margin:0 auto 5px;background:white;width:24px;border-radius:20px}
+.ag-controls{display:grid;gap:12px;margin:14px 0}
+.ag-lab fieldset{padding:0;border:none;margin:0;display:flex;gap:7px;flex-wrap:wrap;min-width:0}
+.ag-lab legend{font-size:14px;color:#494942;font-weight:600;padding:0 0 5px}
+.ag-lab button{border:1.5px solid;border-radius:16px;min-height:44px;font-size:14px;line-height:1.45;padding:7px 13px;background:white;font-weight:650}
+.ag-lab button:hover{box-shadow:1px 2px #1d2122}
+.ag-lab button[aria-pressed=true]{color:white;background:#234bcf;border-color:#142d86}
+.ag-lab button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
+.ag-lab button:not([aria-pressed]):not(.ag-reset){background:#ffe37d}
+.ag-lab label{display:flex;width:100%;gap:12px;align-items:center;min-height:44px}
+.ag-lab input{flex:1;min-width:0;margin:0;height:32px;accent-color:var(--blue)}
+.ag-lab output{font-weight:750;min-width:4em;text-align:right}
+.ag-foot{border-top:1px dashed #98988d;padding-top:12px;align-items:start}
+.ag-foot p{font-weight:550;font-size:14px}
+.ag-lab .ag-reset{flex:none;border-radius:30px;padding:5px 12px;font-size:13px}
+@media(max-width:440px){
+ .ag-lab{font-size:14px}.ag-slip{padding:8px 10px}
+ .ag-lab button{padding-inline:11px}.ag-path li{flex-basis:60px;font-size:13px}
+ .ag-path:has(li:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+ .ag-head small{font-size:11px}
+}
