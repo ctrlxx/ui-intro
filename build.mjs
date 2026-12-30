@@ -36,14 +36,17 @@ const groups = new Map([['eye',vision],['ui',vision],['ux',vision],
   ['systems',['systems','plates-systems']],['cases',cases],['practice',cases]])
 
 export function outline({chapters,terms,files}) {
-  const rows = chapters.map(({key,n,title,desc,color,art,lessons})=>{
-    const scripts = (groups.get(key) || [key]).map(name=>'chapters/'+name+'.js')
+  const rows = chapters.map(({key,n,topic,part,title,desc,color,art,lessons})=>{
+    // 智能体章节共用画具，正文之间互不依赖。先加载画具，再注册本章。
+    const dependencies = groups.get(key) || (topic==='agents' ? ['agent-lab',key] : [key])
+    const scripts = dependencies.map(name=>'chapters/'+name+'.js')
     for (const src of scripts) if (!files.has(src)) throw new Error('清单缺少 '+src)
-    return {key,n,title,desc,color,art,scripts,
+    return {key,n,topic,part,title,desc,color,art,scripts,
       lessons:lessons.map(({title,quiz})=>({title,quiz:{answer:quiz.answer}}))}
   })
-  return '// 由 node build.mjs 生成。请修改章节源文件。\nwindow.chapters = '+
-    JSON.stringify(rows,null,2)+'\nwindow.terms = '+JSON.stringify(terms)+'\n'
+  const entries = rows.map(row=>JSON.stringify(row)).join(',\n  ')
+  return '// 由 node build.mjs 生成。请修改章节源文件。\nwindow.chapters = [\n  '+
+    entries+'\n]\nwindow.terms = '+JSON.stringify(terms)+'\n'
 }
 
 // 网页的全文搜索只需要文字。离线版直接查已嵌入的课文，避免再存一份全文。

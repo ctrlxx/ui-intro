@@ -1,7 +1,7 @@
 // 项目脚本会在 Node 中执行。仅检查可信源文件，不联网，不安装依赖。
 import { readFileSync, statSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { Script } from 'node:vm'
+import { Script, createContext } from 'node:vm'
 import { bundle, output, loadBook, outline, searchIndex } from '../../../build.mjs'
 
 const root = new URL('../../../', import.meta.url)
@@ -37,9 +37,28 @@ function checkLesson(item,id) {
     URL.canParse(s[1]) && /^https?:\/\//.test(s[1])), '来源需要名称和完整网页地址')
 }
 
-// 资源体积使用原始文件字节。按页面实际选择的单个封面计算，整张目录拼图只计一次。
+// 按冷启动路由估算原始字节。首页选一张封面，全书目录用整张拼图，不重复计数。
 const bytes = name => statSync(new URL(name,root)).size
 const size = n => (n/1024).toFixed(1)+' KiB'
+
+// 逐章模拟从深链接进入。离线版一次执行全书，可能掩盖网页漏掉的依赖。
+function checkOutline(book,manifest){
+  const outlineWindow={}
+  new Script(manifest,{filename:'outline.js'}).runInNewContext({window:outlineWindow},{timeout:3000})
+  requireThat(outlineWindow.chapters.length===book.chapters.length,'网页目录章数不符')
+  for(const [i,row] of outlineWindow.chapters.entries()){
+    const ch=book.chapters[i]
+    requireThat(['key','n','topic','part','title'].every(k=>row[k]===ch[k]),'网页目录与书稿不符 · '+ch.key)
+    const window={book:{},addChapter({key,lessons}){window.book[key]=lessons}}
+    const context=createContext({window,document:{createElement:()=>({}),head:{appendChild(){}}}})
+    for(const src of row.scripts) new Script(read(src),{filename:src}).runInContext(context,{timeout:3000})
+    const items=window.book[row.key]
+    requireThat(items?.length===ch.lessons.length && items.length===row.lessons.length &&
+      items.every((l,j)=>l.title===row.lessons[j].title && l.quiz.answer===row.lessons[j].quiz.answer &&
+        typeof l.mount==='function' && l.plate),'按需加载缺少正文、题目或图解 · '+row.key)
+  }
+}
+
 function checkResources(index,book,manifest){
   const initial=index.replace(/<template id="book-sources">[\s\S]*?<\/template>/,'')
   const startup=[...initial.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
@@ -48,7 +67,7 @@ function checkResources(index,book,manifest){
   const styles=[...initial.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1])
   const app=read('app.js')
   new Script(app,{filename:'app.js'})
-  new Script(manifest,{filename:'outline.js'})
+  checkOutline(book,manifest)
   const shell=[initial,app,manifest,...styles.map(read)].join('\n')
   const media=source=>new Set([...source.matchAll(/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:svg|png|jpe?g|webp)\b/gi)].map(m=>m[0]))
   const all=[shell,...[...book.files].map(read)].join('\n')
@@ -60,10 +79,11 @@ function checkResources(index,book,manifest){
   }
   const base=Buffer.byteLength(index+app+manifest)+styles.reduce((n,f)=>n+bytes(f),0)
   const images=[...media(shell)]
-  const total=skip=>base+images.reduce((sum,f)=>sum+(f===skip?0:bytes(f)),0)
-  const mobile=total('assets/guide.webp'), desktop=total('assets/guide-small.webp')
-  if(mobile>230*1024 || desktop>260*1024) console.warn('首页超过弱网复查线，请检查首屏新增资源和目录体积')
-  return '首页原始资源估算（含目录图）· 手机 '+size(mobile)+'，桌面 '+size(desktop)+'，轻量目录 '+size(Buffer.byteLength(manifest))
+  const total=(...skip)=>base+images.reduce((sum,f)=>sum+(skip.includes(f)?0:bytes(f)),0)
+  const small='assets/guide-small.webp', large='assets/guide.webp', atlas='assets/chapters.webp'
+  const mobile=total(large,atlas), desktop=total(small,atlas), directory=total(small,large)
+  if(mobile>230*1024 || desktop>260*1024 || directory>230*1024) console.warn('首页或目录超过弱网复查线，请检查新增资源和目录体积')
+  return '原始资源估算 · 手机首页 '+size(mobile)+'，桌面首页 '+size(desktop)+'，全书目录（含拼图）'+size(directory)+'，轻量目录 '+size(Buffer.byteLength(manifest))
 }
 
 // 执行与构建相同的书稿清单。渲染和实际请求仍需在浏览器中检查。
@@ -71,8 +91,11 @@ export function inspect(index) {
   const book=loadBook(index)
   const {chapters,terms}=book
   requireThat(chapters?.length && Array.isArray(terms),'目录或术语未载入')
-  const routes=new Set(), keys=new Set(), names=new Set()
+  const routes=new Set(), keys=new Set(), names=new Set(), links=[]
+  const topics=new Set(['design','agents'])
   for(const ch of chapters){
+    requireThat(topics.has(ch.topic),'未识别的板块 · '+ch.key+' · '+ch.topic)
+    requireThat(ch.n===keys.size+1,'请检查章节编号 · '+ch.key)
     requireThat([ch.key,ch.title,ch.desc,ch.color].every(text) && !keys.has(ch.key) &&
       Array.isArray(ch.lessons) && ch.lessons.length,'章节资料缺漏或标识重复 · '+ch.key)
     if(book.extensions.has(ch.key)){
@@ -83,9 +106,13 @@ export function inspect(index) {
     ch.lessons.forEach((item,i)=>{
       const id=ch.n+'-'+(i+1)
       checkLesson(item,id)
+      const paragraphs=item.sections.flat().join(' ')
+      for(const [,target] of paragraphs.matchAll(/href=["']#([^"']+)["']/g)) links.push([id,target])
       routes.add(id)
     })
   }
+  const destinations=new Set([...routes,...topics,'home','chapters','index','notes','saved'])
+  for(const [from,to] of links) requireThat(destinations.has(to),from+' · 失效的内部跳转 #'+to)
   const uncovered=new Set(routes)
   for(const t of terms){
     requireThat(tuple(t,4) && routes.has(t[3]),'无效术语或小节编号 · '+t)

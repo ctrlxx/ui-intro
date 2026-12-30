@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f4">
-  <title>UI/UE 设计图鉴 · 设计小百科</title>
-  <meta name="description" content="一本可以动手玩的设计百科。用图解、交互实验、Web 与 iOS 案例和自测题练习设计眼光。">
+  <title>小百科 · 设计与智能体</title>
+  <meta name="description" content="和小满一起读小百科。走进设计小百科与智能体小百科，用插图、动手实验、随堂小测和生活练习解答身边的问题。">
   <link rel="icon" href="assets/book.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="labs.css">
+  <link rel="stylesheet" href="agents.css">
   <script data-online>
     if (!location.hash || location.hash === '#home') {
       const cover = document.createElement('link')
@@ -19,7 +20,7 @@
     }
     window.addEventListener('error',event=>{
       if (event.target.matches?.('script[src="outline.js"],script[src="app.js"]')) {
-        document.querySelector('#content .pending').firstChild.textContent = '图鉴未能打开，请检查网络。'
+        document.querySelector('#content .pending').firstChild.textContent = '小百科未能打开，请检查网络。'
       }
     },true)
   </script>
@@ -28,8 +29,8 @@
   <a class="skip" href="#content">跳到正文</a>
   <header class="top"><div class="wrap topbar" id="bar"></div><div id="meter"></div></header>
   <main id="content" tabindex="-1">
-    <noscript>请在浏览器启用 JavaScript 后打开这本交互图鉴。</noscript>
-    <div class="wrap pending" role="status">正在打开设计图鉴… <button type="button" onclick="location.reload()">重新加载</button></div>
+    <noscript>请在浏览器启用 JavaScript 后打开小百科。</noscript>
+    <div class="wrap pending" role="status">正在打开小百科… <button type="button" onclick="location.reload()">重新加载</button></div>
   </main>
   <dialog id="panel" aria-labelledby="panel-title"></dialog>
   <div id="notice" role="status"></div>
@@ -44,8 +45,16 @@
     <script src="chapters/plates-systems.js"></script>
     <script src="chapters/plates-cases.js"></script>
     <script src="glossary.js"></script>
+    <script src="chapters/agent-lab.js"></script>
     <script src="chapters/catalog.js"></script>
     <script src="chapters/psychology.js"></script>
+    <script src="chapters/agent.js"></script>
+    <script src="chapters/gear.js"></script>
+    <script src="chapters/brief.js"></script>
+    <script src="chapters/workflow.js"></script>
+    <script src="chapters/growth.js"></script>
+    <script src="chapters/editor.js"></script>
+    <script src="chapters/fair.js"></script>
   </template>
   <script src="outline.js"></script>
   <script src="app.js"></script>

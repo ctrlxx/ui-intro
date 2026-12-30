@@ -1,9 +1,9 @@
 ---
 name: guide-chapter
-description: 在本仓库的 UI/UE 设计图鉴中新增完整章节、追加小节或接入已写好的章稿。处理故事线、独立章节文件、术语和插图注册、旧链接兼容与离线交付。
+description: 为设计小百科或智能体小百科新增完整章节、追加小节或接入已写好的章稿。处理故事线、独立章节文件、术语和插图注册、旧链接兼容与离线交付。
 ---
 
-# 给《UI/UE 设计图鉴》续章
+# 给《小百科》续章
 
 默认把用户指定的主题写成可读、能操作的成品。用户只要选题或目录时，交付到指定阶段即可。以下命令在项目根目录执行。
 
@@ -19,6 +19,7 @@ description: 在本仓库的 UI/UE 设计图鉴中新增完整章节、追加小
 
 | 层级 | 填写内容 |
 | --- | --- |
+| 板块 | `topic` 用 `design` 或 `agents`，省略时为设计板块。可用 `part` 标记篇名。智能体实验可参考 `chapters/agent.js` 和共用画具 `chapters/agent-lab.js`。 |
 | 章节 | `key` 与文件主名相同，小写字母开头，可含数字、连字符。填 `title`、`desc`、浅色 `color`、正方形 SVG 字符串 `art`、非空 `lessons` 数组。 |
 | 小节 | `title`、场景引子 `intro`、主图 HTML `figure`、图注 `caption`、`mount(root)`、`sections`、`plate`、`task`、`quiz`、`sources`、`terms`。 |
 | 正文和插图 | `sections` 为至少两组 `[小标题, 段内 HTML]`。阅读器在第二组后插入 `plate: {title, art, caption}`，其中 art 为 SVG 字符串。 |
@@ -34,7 +35,7 @@ node skills/guide-chapter/scripts/register.mjs chapters/forms.js
 
 ## 保持弱网可读
 
-- 首页只启动 `outline.js` 与 `app.js`。普通章节脚本只放在书稿清单里，打开章节才请求。直接访问新章时不应加载首页封面、目录拼图和其他章的正文。新增文件须能独立执行，只依赖阅读器提供的 `window.addChapter`，不要读取其他章的运行状态。
+- 首页只启动 `outline.js` 与 `app.js`。普通章节脚本只放在书稿清单里，打开章节才请求。直接访问新章时不应加载首页封面、目录拼图和其他章的正文。章节应独立注册，不读取其他章的运行状态。智能体章节可使用 `window.agentLab`，阅读器在打开第一节智能体课时先加载这套共用画具。
 - `art` 随目录到达，按 [guide-lab](../guide-lab/SKILL.md) 控制在 8 KiB 以内。主图和随文图保留在章节中。独立图片按展示尺寸导出，每个文件控制在 100 KiB 以内。不要直接引用生成器导出的原尺寸大图。
 - `outline.js` 和 `search-text.js` 是生成文件。修改正文、术语或图片后运行 `node build.mjs`，连同离线版一起更新。全文索引在读者检索时按需加载。验收时记录手机和桌面的资源估算，模拟图片失败和慢速切章，详见 [guide-check](../guide-check/SKILL.md)。
 

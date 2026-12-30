@@ -23,6 +23,34 @@ const icon=(name,size=20)=>`<svg class="ico" aria-hidden="true" width="${size}" 
 const chapters = window.chapters
 if(!chapters)return
 const classes = chapters.flatMap(ch=>ch.lessons.map((item,j)=>({...item,ch,j,id:ch.n+'-'+(j+1)})))
+// 首页的两个入口都用小幅矢量画，打开设计目录才需要六格拼图。
+const designArt=`<svg viewBox="0 0 160 160" fill="#fffdf3" stroke="#1c2022" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="rotate(38 89 65)">
+    <rect x="81" y="104" width="16" height="25" rx="5" fill="#ffcf3d"/>
+    <rect x="78" y="120" width="22" height="49" rx="10" fill="#3863ed"/>
+    <path d="M84 129v24" stroke="#a6c7ff"/>
+    <circle cx="89" cy="65" r="51" fill="#ffdb39"/>
+    <circle cx="89" cy="65" r="42" fill="#fffdf3"/>
+    <path d="M55 35q9-11 26-15" stroke="#fff9ca" fill="none"/>
+  </g>
+  <path d="M55 77q8-36 46-35M59 65l-8-4m15-4-7-7m17 0-4-10m16 5-1-11m10 9 3-10" fill="none"/>
+  <ellipse cx="102" cy="69" rx="24" ry="28" fill="#467bff" transform="rotate(-9 102 69)"/>
+  <ellipse cx="110" cy="66" rx="11" ry="16" fill="#1c2022"/>
+  <circle cx="114" cy="58" r="6" fill="white" stroke="none"/>
+  <path d="M39 32l-9-11m1 24-15-6m13 19-12 1" fill="none"/>
+  <path d="M19 72q1 12 11 13-10 1-11 13-1-12-11-13 10-1 11-13Zm99 41q1 11 10 12-9 1-10 12-1-11-10-12 9-1 10-12Z" fill="#ff9769"/>
+</svg>`
+// 板块是阅读入口。章号继续按注册顺序分配，旧链接和旧笔记都用同一套编号。
+const topics = [
+  {id:'design', title:'设计小百科', en:'UI / UE', alias:'UI/UE 设计图鉴', color:'#ffedab', art:designArt,
+   lead:'为什么一张面包店的价目表，能让人一眼找到想吃的面包？',
+   desc:'从星星面包房出发，练习配色、排版和交互，试着自己做一次设计。'},
+  {id:'agents', title:'智能体小百科', en:'AI AGENTS', alias:'AI Agent', color:'#c5e9fa',
+   lead:'小助手说借好了望远镜，库房里有你的借条吗？',
+   desc:'从天文社的一张借条出发，学会交代任务、挑选工具和检查结果。'}
+].map(t=>({...t, chapters:chapters.filter(c=>c.topic===t.id), lessons:classes.filter(l=>l.ch.topic===t.id)})).filter(t=>t.lessons.length)
+const topicFor=id=>topics.find(t=>t.id===id)
+const progress=rows=>rows.filter(l=>state.done.includes(l.id)).length
 const lesson=id=>classes.find(c=>c.id===id)
 const pad=n=>String(n).padStart(2,'0')
 const slug=l=>pad(l.ch.n)+' / '+pad(l.j+1)
@@ -55,6 +83,10 @@ async function loadChapter(ch){
   const files=ch.scripts
   // 旧图版读写正文对象，正文可以并行取回，图版需等正文注册完成。
   await Promise.all(files.slice(0,-1).map(loadScript))
+  if(ch.topic==='agents'&&!window.agentLab){
+    requests.delete(files[0])
+    throw new Error('智能体实验画具未能加载')
+  }
   await loadScript(files.at(-1))
   const items=window.book[ch.key]
   if(!items || items.length!==ch.lessons.length || items.some(item=>!item.mount||!item.plate)){
@@ -66,65 +98,105 @@ async function loadChapter(ch){
   classes.filter(l=>l.ch===ch).forEach(l=>Object.assign(l,items[l.j],{ch,j:l.j,id:l.id}))
   delete ch.scripts
 }
-let state={view:'grid',done:[],saved:[],notes:{},last:null,answers:{}}, persist=true
+let state={view:'grid',recent:{},done:[],saved:[],notes:{},last:null,answers:{}}, persist=true
 const key='guide:v1'
-try{Object.assign(state,JSON.parse(localStorage.getItem(key)));localStorage.setItem(key,JSON.stringify(state))}catch{persist=false}
-let noticeTimer, current, unmount, searchTerm='', indexChapter=0
+try{
+  Object.assign(state,JSON.parse(localStorage.getItem(key)))
+  // 首次从旧版进入智能体课时，也要记得原来停在哪一节设计课。
+  const previous=lesson(state.last)
+  if(previous)state.recent[previous.ch.topic]??=previous.id
+  localStorage.setItem(key,JSON.stringify(state))
+}catch{persist=false}
+let noticeTimer, current, unmount, searchTerm='', indexChapter=0, indexTopic='', shelfTopic
 function toast(message){
   const el=$('#notice');el.textContent=message;el.classList.add('show')
   clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>el.classList.remove('show'),2100)
 }
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{persist=false}}
 function topbar(page){
-  const active=page==='home'?'home':page==='index'?'index':page==='saved'?'saved':'chapters'
+  const active=current?.ch.topic||page
   const nav=(id,title)=>`<a href="#${id}" ${id===active?'aria-current="page"':''}>${title}</a>`
-  bar.innerHTML=`<a class="brand" href="#home"><img src="assets/book.svg" width="42" height="42" alt="">设计小百科</a>
-    <nav aria-label="主导航">${nav('home','首页')}${nav('chapters','章节目录')}${nav('index','知识索引')}</nav>
+  bar.innerHTML=`<a class="brand" href="#home"><img src="assets/book.svg" width="42" height="42" alt="">小百科</a>
+    <nav aria-label="主导航">${nav('home','首页')}${nav('design','设计')}${nav('agents','智能体')}${nav('chapters','章节目录')}${nav('index','知识索引')}</nav>
     <div class="tools"><button class="search" data-do="search" aria-label="搜索全书">${icon('search',19)}<span>搜索知识点</span><kbd>${/Mac/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button>
       <a class="saved" href="#saved" aria-label="我的收藏与笔记" ${active==='saved'?'aria-current="page"':''}>${icon('bookmark',21)}<span>我的收藏</span></a>
       <button class="menu" data-do="menu" aria-label="菜单">${icon('menu',23)}</button>
     </div>`
 }
-const foot=()=>`<footer><span>UI/UE 设计图鉴 <b>✳</b> 设计小百科</span><button data-do="up">回到顶部 ${icon('up',16)}</button></footer>`
-function cards(){
-  return chapters.map(c=>{
+const foot=()=>`<footer><span>小百科 <b>✳</b> 设计与智能体</span><button data-do="up">回到顶部 ${icon('up',16)}</button></footer>`
+function cards(group){
+  const covers=group.map(c=>{
     const count=c.lessons.length
     const done=c.lessons.filter((x,i)=>state.done.includes(c.n+'-'+(i+1))).length
-    return `<a class="cover" href="#${c.n}-1" style="--tint:${c.color}"><span class="chapter-code">CHAPTER ${pad(c.n)}</span>
+    return `<a class="cover" href="#${c.n}-1" style="--tint:${c.color}"><span class="chapter-code">${c.part?'CH. '+pad(c.n)+' · '+c.part:'CHAPTER '+pad(c.n)}</span>
     <h3>${c.title}</h3><p>${c.desc}</p>
     <small>${icon(done===count?'check':'book',17)}${done===count?'已读完':(done?'已读 '+done+' / ':'')+count+' 节'}</small>
     ${coverArt(c)}<span class="go">${icon('arrow',19)}</span></a>`}).join('')
+  const last=group.at(-1)
+  return covers+`<nav class="quick-chapter" aria-label="${last.title}的小节">
+    <h4>${icon('list',17)} ${last.title} · 直达小节</h4>
+    ${classes.filter(l=>l.ch===last).map(line).join('')}</nav>`
 }
 function line(l){
   return `<a class="line" href="#${l.id}"><span>${pad(l.j+1)}</span>${l.title}${state.done.includes(l.id)?icon('check',16):icon('right',16)}</a>`
 }
-function list(){
-  return chapters.map(c=>`<section class="catalog"><div style="--tint:${c.color}">${coverArt(c)}<small>CHAPTER ${pad(c.n)}</small><h3>${c.title}</h3></div>
+function list(group){
+  return group.map(c=>`<section class="catalog"><div style="--tint:${c.color}">${coverArt(c)}<small>${c.part?'CH. '+pad(c.n)+' · '+c.part:'CHAPTER '+pad(c.n)}</small><h3>${c.title}</h3></div>
     <div>${classes.filter(l=>l.ch===c).map(line).join('')}</div></section>`).join('')
 }
-function home(atChapters){
-  let last=lesson(state.last)
-  if(last && state.done.includes(last.id))last=classes.slice(classes.indexOf(last)+1).find(l=>!state.done.includes(l.id))||classes.find(l=>!state.done.includes(l.id))
+function startLink(t){
+  const rows=t?.lessons||classes
+  const last=lesson(t?state.recent[t.id]:state.last)
+  const done=progress(rows)
+  const next=last && !state.done.includes(last.id) ? last :
+    rows.slice(rows.indexOf(last)+1).find(l=>!state.done.includes(l.id))||rows.find(l=>!state.done.includes(l.id))
+  const label=done===rows.length?'重新阅读':last||done?'继续阅读':'开始阅读'
+  return `<a class="action primary" href="#${next?.id||rows[0].id}">${label}${icon('right',22)}</a>`
+}
+const randomButton=`<button class="action shuffle" data-do="random">${icon('dice',22)}随机翻一页</button>`
+function home(){
   main.innerHTML=`<div class="wrap">
   <section class="hero">
-    <div class="lead"><div class="eyebrow">${icon('star',20)} INTERACTIVE DESIGN GUIDE</div>
-    <h1><span>UI/UE</span> <b>设计图鉴<svg class="marker" viewBox="0 0 360 28" preserveAspectRatio="none" aria-hidden="true"><path d="M2 16Q166 -5 354 8L349 19Q225 9 17 27L19 23 4 25Z" fill="#ffdb39"/><path d="M12 20Q221 -1 359 12" fill="none" stroke="#ffdb39" stroke-width="4" stroke-linecap="round"/></svg><svg class="rays" viewBox="0 0 50 52" aria-hidden="true"><path fill="currentColor" d="M2 28 6 2l8 2-8 25ZM14 32 35 8l5 6-23 22ZM20 42l28-8v8l-27 4Z"/></svg></b></h1>
-    <p>好看的界面，究竟好在哪里？<br>用图解、交互实验和真实案例，练出你的设计眼光。</p>
-    <div class="actions"><a class="action primary" href="#${last?.id||'1-1'}">${last?'继续阅读':state.done.length===classes.length?'重新阅读':'开始阅读'}${icon('right',22)}</a>
-    <button class="action shuffle" data-do="random">${icon('dice',22)}随机翻一页</button></div>
-    </div><picture class="picture"><source data-online media="(max-width: 660px)" srcset="assets/guide-small.webp"><img src="assets/guide.webp" width="1020" height="680" alt="拿着放大镜研究界面的蓝色小书" fetchpriority="${atChapters?'low':'high'}" decoding="async"></picture>
+    <div class="lead"><div class="eyebrow">${icon('star',20)} INTERACTIVE ENCYCLOPEDIA</div>
+    <h1><span>小</span><b>百科<svg class="marker" viewBox="0 0 360 28" preserveAspectRatio="none" aria-hidden="true"><path d="M2 16Q166 -5 354 8L349 19Q225 9 17 27L19 23 4 25Z" fill="#ffdb39"/><path d="M12 20Q221 -1 359 12" fill="none" stroke="#ffdb39" stroke-width="4" stroke-linecap="round"/></svg><svg class="rays" viewBox="0 0 50 52" aria-hidden="true"><path fill="currentColor" d="M2 28 6 2l8 2-8 25ZM14 32 35 8l5 6-23 22ZM20 42l28-8v8l-27 4Z"/></svg></b></h1>
+    <p>一张价目表，一张借条，能藏多少学问？<br>选一个好奇的问题，动手试出答案。</p>
+    <div class="actions">${startLink()}${randomButton}</div>
+    </div><picture class="picture"><source data-online media="(max-width: 660px)" srcset="assets/guide-small.webp"><img src="assets/guide.webp" width="1020" height="680" alt="拿着放大镜探索新问题的蓝色小书" fetchpriority="high" decoding="async"></picture>
   </section>
-  <section id="chapters"><div class="section-head"><h2>${icon('stack',29)}章节目录</h2><span>${chapters.length} 章 <i>·</i> ${classes.length} 节</span>
-    <div class="switcher">${['grid','list'].map((v,i)=>`<button data-do="${v}" aria-label="${i?'列表':'网格'}视图" title="${i?'列表':'网格'}视图" aria-pressed="${state.view===v}">${icon(v,19)}</button>`).join('')}</div></div>
-    <div id="shelf" class="${state.view}">${state.view==='grid'?cards():list()}</div></section>
+  <section id="chapters"><div class="section-head"><h2>${icon('stack',29)}探索板块</h2><a class="see-all" href="#chapters">全部 ${chapters.length} 章 ${icon('right',18)}</a></div>
+  <div class="volumes">${topics.map(t=>`<a class="volume" style="--tint:${t.color}" href="#${t.id}">
+    <small><span>${t.en}</span><span>${t.chapters.length} 章 · ${t.lessons.length} 节</span></small>
+    <h3>${t.title}</h3><p>${t.lead}</p>
+    <strong>${progress(t.lessons)?'已读 '+progress(t.lessons)+' / '+t.lessons.length+' 节':'翻开目录'} ${icon('right',19)}</strong>
+    ${coverArt(t.art?t:t.chapters[0])}</a>`).join('')}</div></section>
+  ${foot()}</div>`
+}
+function shelf(){
+  const render=state.view==='grid'?cards:list
+  return (shelfTopic?[shelfTopic]:topics).map(t=>`<section class="shelf-group">
+    ${shelfTopic?'':`<h2><a href="#${t.id}">${t.title} ${icon('arrow')}</a></h2>`}
+    <div class="${state.view}">${render(t.chapters)}</div></section>`).join('')
+}
+function catalog(t){
+  shelfTopic=t
+  main.innerHTML=`<div class="wrap book-page">
+    ${t?`<section class="topic-intro" style="--tint:${t.color}"><div>
+      <div class="eyebrow">${icon('star')} ${t.en}　/　已读 ${progress(t.lessons)} · 共 ${t.lessons.length} 节</div>
+      <h1>${t.title}</h1><p>${t.desc}</p>
+      <div class="actions">${startLink(t)}${randomButton}</div></div>
+      ${coverArt(t.art?t:t.chapters[0])}</section>`:''}
+    <section id="chapters"><div class="section-head">${t?'<h2>章节目录</h2>':'<h1>章节目录</h1>'}
+      <span>${(t?.chapters||chapters).length} 章 <i>·</i> ${(t?.lessons||classes).length} 节</span>
+      <div class="switcher">${['grid','list'].map((v,i)=>`<button data-do="${v}" aria-label="${i?'列表':'网格'}视图" title="${i?'列表':'网格'}视图" aria-pressed="${state.view===v}">${icon(v,19)}</button>`).join('')}</div></div>
+    <div id="shelf">${shelf()}</div></section>
     ${foot()}</div>`
-  if(atChapters)$('#chapters').scrollIntoView()
 }
 function sideNav(l){
   return `<div class="toc-head"><a href="#chapters">${icon('left',17)}章节目录</a><small>${state.done.length} / ${classes.length} 已读</small></div>
   <div class="progress"><i style="width:${state.done.length/classes.length*100}%"></i></div>
-  ${chapters.map(ch=>`<details ${ch===l.ch?'open':''}><summary><i style="background:${ch.color}">${pad(ch.n)}</i>${ch.title}${icon('down',16)}</summary>
-  ${classes.filter(item=>item.ch===ch).map(item=>`<a href="#${item.id}" ${item===l?'aria-current="page"':''}>${state.done.includes(item.id)?icon('check',15):'<em>'+pad(item.j+1)+'</em>'}<span>${item.title}</span></a>`).join('')}</details>`).join('')}`
+  ${topics.map(t=>`<a class="toc-topic" href="#${t.id}">${t.title} ${icon('arrow',15)}</a>`+
+  t.chapters.map(ch=>`<details ${ch===l.ch?'open':''}><summary><i style="background:${ch.color}">${pad(ch.n)}</i>${ch.title}${icon('down',16)}</summary>
+  ${classes.filter(item=>item.ch===ch).map(item=>`<a href="#${item.id}" ${item===l?'aria-current="page"':''}>${state.done.includes(item.id)?icon('check',15):'<em>'+pad(item.j+1)+'</em>'}<span>${item.title}</span></a>`).join('')}</details>`).join('')).join('')}`
 }
 const mark=l=>`${icon('bookmark',19)} ${state.saved.includes(l.id)?'已收藏':'收藏'}`
 function plate(l){
@@ -153,7 +225,7 @@ function read(l){
   ${l.sources.map(([name,url])=>`<a href="${safe(url)}" target="_blank" rel="noopener noreferrer">${name} ${icon('arrow',16)}</a>`).join('')}</details>
   <div class="turn"><a href="#${prev?.id||'chapters'}">${icon('left')}${prev?'上一节':'目录'}</a>
   <button class="action primary" data-do="next">${next?'读完，下一节':'完成阅读'}${icon(next?'right':'check')}</button></div>
-  ${next?`<p class="upnext">接下来　${next.title}</p>`:''}
+  ${next?`<p class="upnext">接下来　${next.ch!==l.ch?topicFor(next.ch.topic).title+' · '+next.ch.title+'　':''}${next.title}</p>`:''}
   </article></div>`
   if(l.mount) unmount=l.mount($('#demo'))
   if(state.answers[l.id]!==undefined)answer(state.answers[l.id])
@@ -182,9 +254,12 @@ function head(title,summary,n){
   return `<div class="collection-head"><div><h1>${title}</h1><p>${summary}</p></div>${spot(n)}</div>`
 }
 function index(){
-  main.innerHTML=`<div class="wrap inner">${head('知识索引',window.terms.length+' 个设计术语，点击词条跳到对应图解。',1)}
-  <div class="filters">${['全部',...chapters.map(c=>c.title)].map((v,i)=>`<button data-filter="${i}" aria-pressed="${i===indexChapter}">${v}</button>`).join('')}</div>
-  <div class="terms">${window.terms.filter(t=>!indexChapter||t[3].startsWith(indexChapter+'-')).map(termCard).join('')}</div>${foot()}</div>`
+  const group=topicFor(indexTopic)?.chapters||chapters
+  const terms=window.terms.filter(t=>indexChapter?t[3].startsWith(indexChapter+'-'):!indexTopic||lesson(t[3]).ch.topic===indexTopic)
+  main.innerHTML=`<div class="wrap inner">${head('知识索引',terms.length+' 个词条，点击跳到对应图解。',1)}
+  <div class="filters topics">${[{id:'',title:'全书'},...topics].map(t=>`<button data-topic="${t.id}" aria-pressed="${t.id===indexTopic}">${t.title}</button>`).join('')}</div>
+  <div class="filters">${[{n:0,title:'全部章节'},...group].map(c=>`<button data-filter="${c.n}" aria-pressed="${c.n===indexChapter}">${c.title}</button>`).join('')}</div>
+  <div class="terms">${terms.map(termCard).join('')}</div>${foot()}</div>`
 }
 function library(notes){
   const rows=classes.filter(l=>notes?state.notes[l.id]:state.saved.includes(l.id))
@@ -200,7 +275,7 @@ function modal(title,body){
   panel.showModal()
 }
 function search(){
-  modal('搜索全书',`<label class="field">${icon('search')}<input id="filter" type="search" autocomplete="off" aria-label="搜索知识点" placeholder="搜索章节、术语或设计案例" value="${safe(searchTerm)}" autofocus></label><div id="results"></div>`)
+  modal('搜索全书',`<label class="field">${icon('search')}<input id="filter" type="search" autocomplete="off" aria-label="搜索知识点" placeholder="搜索章节、术语或案例" value="${safe(searchTerm)}" autofocus></label><div id="results"></div>`)
   const input=$('#filter')
   let timer
   function update(failed=false){
@@ -209,20 +284,23 @@ function search(){
     const q=searchTerm.trim().toLowerCase()
     const partial=!window.searchText && chapters.some(ch=>ch.scripts)
     const score=l=>{
-      const list=[l.title,window.terms.filter(t=>t[3]===l.id).flat().join(' '),l.ch.title]
+      const t=topicFor(l.ch.topic)
+      const list=[l.title,window.terms.filter(term=>term[3]===l.id).flat().join(' '),l.ch.title,
+        [t.title,t.alias,l.ch.part,l.ch.desc].join(' ')]
       if(window.searchText?.[l.id])list.push(window.searchText[l.id])
       else if(l.mount)list.push([l.intro,...l.sections.flat(),l.task,l.caption,l.plate.title,l.plate.caption,l.quiz.q,...l.quiz.options,l.quiz.why].join(' ').replace(/<[^>]+>/g,''))
       return list.findIndex(s=>s.toLowerCase().includes(q))
     }
     const res=q?classes.map(l=>[l,score(l)]).filter(([,s])=>s>=0).sort((a,b)=>a[1]-b[1]).map(([l])=>l):[]
-    const message=partial?(failed?'部分正文未载入，点击重试或查看已有结果':'正在搜索全文，先显示已找到的小节'):res.length?'找到 '+res.length+' 个小节':'没有匹配的小节，试试「色彩」或「交互」。'
-    $('#results').innerHTML=q?`<p class="muted" aria-live="polite">${message} ${failed?'<button type="button">重试</button>':''}</p>`+res.map(l=>`<a class="result" href="#${l.id}"><small>${slug(l)}</small>${l.title}${icon('right',16)}</a>`).join(''):`<p class="muted">试试这些关键词</p><div class="filters">${['视觉层级','对比度','Apple','Figma','Web','iOS','A/B'].map(s=>`<button data-query="${s}">${s}</button>`).join('')}</div>`
+    const message=partial?(failed?'部分正文未载入，点击重试或查看已有结果':'正在搜索全文，先显示已找到的小节'):res.length?'找到 '+res.length+' 个小节':'没有匹配的小节，试试「色彩」或「智能体」。'
+    $('#results').innerHTML=q?`<p class="muted" aria-live="polite">${message} ${failed?'<button type="button">重试</button>':''}</p>`+res.map(l=>`<a class="result" href="#${l.id}"><small>${slug(l)}</small>${l.title}${icon('right',16)}</a>`).join(''):`<p class="muted">试试这些关键词</p><div class="filters">${['视觉层级','对比度','Figma','智能体','上下文','Skill','工作流'].map(s=>`<button data-query="${s}">${s}</button>`).join('')}</div>`
     if(!q||!partial)return
     if(failed){$('#results button').onclick=()=>update();return}
     const active=()=>panel.open && input.isConnected && input.value.trim().toLowerCase()===q
     timer=setTimeout(async()=>{
       if(!active())return
       try{await loadScript('search-text.js')}catch{ /* 保留标题、术语和已载入的课文 */ }
+      if(!window.searchText)requests.delete('search-text.js')
       if(active())update(!window.searchText)
     },300)
   }
@@ -238,8 +316,10 @@ async function route(){
   unmount=null
   const page=location.hash.slice(1)||'home'
   current=lesson(page)
+  shelfTopic=null
   topbar(page==='notes'?'saved':page)
-  document.title=(current?current.title+' · ':'')+'UI/UE 设计图鉴'
+  const title=current?.title||topicFor(page)?.title||({chapters:'章节目录',index:'知识索引',saved:'我的收藏',notes:'我的笔记'})[page]
+  document.title=title?title+' · 小百科':'小百科 · 设计与智能体'
   window.scrollTo(0,0)
   main.focus({preventScroll:true})
   if(current){
@@ -253,11 +333,12 @@ async function route(){
       }
       if(visit!==navigation||location.hash!=='#'+page)return
     }
-    state.last=current.id;save();read(current)
+    state.last=current.id;state.recent[current.ch.topic]=current.id;save();read(current)
   }
   else if(page==='index')index()
   else if(page==='saved'||page==='notes')library(page==='notes')
-  else home(page==='chapters')
+  else if(page==='chapters'||topicFor(page))catalog(topicFor(page))
+  else home()
   updateMeter()
 }
 function updateMeter(){
@@ -265,9 +346,9 @@ function updateMeter(){
 }
 const actions={
   close:()=>panel.close(),search,retry:route,up:()=>window.scrollTo(0,0),
-  menu:()=>modal('浏览图鉴','<nav class="menu-links"><a href="#home">首页</a><a href="#chapters">章节目录</a><a href="#index">知识索引</a><a href="#saved">我的收藏</a><a href="#notes">我的笔记</a></nav>'),
+  menu:()=>modal('浏览小百科','<nav class="menu-links"><a href="#home">首页</a><a href="#design">设计小百科</a><a href="#agents">智能体小百科</a><a href="#chapters">章节目录</a><a href="#index">知识索引</a><a href="#saved">我的收藏</a><a href="#notes">我的笔记</a></nav>'),
   toc:()=>modal('全书目录',`<div class="toc pop">${sideNav(current)}</div>`),
-  random:()=>{location.hash=classes[Math.floor(Math.random()*classes.length)].id},
+  random:()=>{const rows=shelfTopic?.lessons||classes;location.hash=rows[Math.floor(Math.random()*rows.length)].id},
   mark:()=>{
     const id=current.id, was=state.saved.includes(id)
     if(was)state.saved=state.saved.filter(i=>i!==id)
@@ -281,15 +362,15 @@ const actions={
     if(next)location.hash=next.id
     else {
       const left=classes.find(c=>!state.done.includes(c.id))
-      modal('走到最后一页啦！',`<div class="end">${spot(6)}<p>已读完 ${state.done.length} 节，留下 ${Object.keys(state.notes).length} 条笔记。</p><p>下次遇到好设计，试着讲给朋友听。谁在用它？什么细节帮了忙？你会怎样验证？</p><div class="actions"><a class="action primary" href="#${left?.id||'home'}">${left?'补读未读章节':'回到首页'}</a><a class="action" href="#notes">我的笔记</a></div></div>`)
+      modal('走到最后一页啦！',`<div class="end">${spot(6)}<p>已读完 ${state.done.length} 节，留下 ${Object.keys(state.notes).length} 条笔记。</p><p>挑一个你最喜欢的实验，换个条件让朋友先猜一猜。哪一处变化最出乎你们的意料？</p><div class="actions"><a class="action primary" href="#${left?.id||'home'}">${left?'补读未读章节':'回到首页'}</a><a class="action" href="#notes">我的笔记</a></div></div>`)
       $('.reader .toc').innerHTML=sideNav(current)
     }
   },
   export:()=>{
     const body=classes.filter(l=>state.notes[l.id]).map(l=>'## '+slug(l)+' '+l.title+'\n\n'+state.notes[l.id]).join('\n\n')
     const a=document.createElement('a')
-    a.href=URL.createObjectURL(new Blob(['# UI/UE 设计图鉴 · 我的笔记\n\n'+body],{type:'text/plain;charset=utf-8'}))
-    a.download='设计图鉴笔记.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+    a.href=URL.createObjectURL(new Blob(['# 小百科 · 我的笔记\n\n'+body],{type:'text/plain;charset=utf-8'}))
+    a.download='小百科笔记.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
   }
 }
 document.addEventListener('click',e=>{
@@ -305,11 +386,12 @@ document.addEventListener('click',e=>{
   if(d.do==='grid'||d.do==='list'){
     state.view=d.do;save()
     const el=$('#shelf')
-    el.className=d.do;el.innerHTML=d.do==='grid'?cards():list()
+    el.innerHTML=shelf()
     document.querySelectorAll('.switcher button').forEach(btn=>btn.setAttribute('aria-pressed',btn===b))
   }else if(d.do&&Object.hasOwn(actions,d.do)) actions[d.do]()
   else if(b.matches('.choices button[data-choice]'))answer(Number(d.choice))
   else if(b.matches('.related button'))modal('知识索引',termCard(window.terms[d.term]))
+  else if(b.matches('.inner [data-topic]')){indexTopic=d.topic;indexChapter=0;index();$(`[data-topic="${indexTopic}"]`).focus({preventScroll:true})}
   else if(b.matches('.inner [data-filter]')){indexChapter=Number(d.filter);index();$(`[data-filter="${indexChapter}"]`).focus({preventScroll:true})}
   else if(d.remove){state.saved=state.saved.filter(i=>i!==d.remove);save();library(false);toast('已取消收藏')}
   else if(d.query){$('#filter').value=d.query;$('#filter').oninput();$('#filter').focus()}
