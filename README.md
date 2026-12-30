@@ -19,13 +19,39 @@
 | 04 大厂设计体系 | 怎样从规范推导可验证的设计决定？ | Apple HIG、Material 3、Arco、Semi、Figma FPL |
 | 05 实战案例拆解 | 同一项任务在桌面和手机上如何做？ | Airbnb、GitHub、Gmail，iOS 照片、时钟、邮件 |
 | 06 审美训练营 | 怎样从观察别人的设计走到独立完成作品？ | 纸飞机剧场七天实操 |
+| 07 [设计心理学](./index.html#7-1) | 为什么会漏看变化、接受默认选择，又记住某个瞬间？ | 星光天文馆的周六观星之旅 |
 
 所有产品演示均为教学简图。价格、书目、计时和实验数据用于练习。真实产品的交互可能因平台和版本而异。各节的“参考资料与延伸阅读”可展开查阅。
+
+## 如何续写这本书
+
+在本项目中打开 Codex，可以直接说下面这句话。[AGENTS.md](./AGENTS.md) 会引导后续会话找到仓库内的技能。
+
+> 请用 `guide-chapter` 给图鉴新增一章「表单设计」，从小学生报名参加运动会的故事讲起。保留原书的图解、互动、练习和查证要求，完成整章并更新离线版。
+
+| 项目技能 | 能单独交给它的任务 |
+| --- | --- |
+| [guide-chapter](skills/guide-chapter/SKILL.md) | 整章续写、追加小节、接入目录和索引 |
+| [guide-writing](skills/guide-writing/SKILL.md) | 把抽象规范讲清楚，查证案例、编写练习和小测 |
+| [guide-lab](skills/guide-lab/SKILL.md) | 设计可操作的主图和随文 SVG 图，检查键盘与触屏操作 |
+| [guide-check](skills/guide-check/SKILL.md) | 检查全书结构、核对阅读路径、生成离线版 |
+
+手工编辑时可参照[完整单节范例](skills/guide-chapter/assets/chapter.js)。它不在正式书目中。假设你已写好 `chapters/forms.js`，其中调用 `window.addChapter` 且 `key` 为 `forms`，在项目根目录运行以下命令。
+
+```sh
+node skills/guide-chapter/scripts/register.mjs chapters/forms.js
+node build.mjs
+node skills/guide-check/scripts/check.mjs
+```
+
+注册器只追加新章，重复运行不会重复添加。每章可以有不同节数。已发布的章、节顺序与书签和笔记关联，请在末尾追加。新章的术语与随文图跟正文一起维护，书目表由作者补充。检查器执行本地章节定义，请先审阅外来代码。
 
 ## 修改与发布
 
 源文件入口为 [index.html](./index.html)，可直接打开。静态托管时保留 `assets/`、`chapters/`、`app.js`、`glossary.js`、`style.css` 和 `labs.css` 的相对位置。也可以单独托管打包的 HTML。
 
-第一、二章正文位于 `chapters/vision.js`，第三至六章依次是 `ux.js`、`systems.js`、`cases.js`、`practice.js`。随文插图位于 `chapters/plates*.js`。封面和六枚章节插图使用内置 image_gen 生成，[提示词与文件对应关系](./assets/prompts.md) 可供查阅。
+第一、二章正文位于 `chapters/vision.js`，第三至六章依次是 `ux.js`、`systems.js`、`cases.js`、`practice.js`。前六章的随文插图位于 `chapters/plates*.js`。封面和前六章题图使用内置 image_gen 生成，[提示词与文件对应关系](./assets/prompts.md) 可供查阅。
+
+第七章的正文、互动、SVG 题图和随文图、术语均在 [chapters/psychology.js](./chapters/psychology.js) 中。用单文件版阅读时，可直接[跳到第七章](./UI-UE-设计图鉴.html#7-1)。
 
 修改源文件后在项目目录运行 `node build.mjs` 重新生成单文件版。生成过程不安装依赖，不会联网。

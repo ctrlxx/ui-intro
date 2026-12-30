@@ -20,20 +20,14 @@ const paths = {
   download:'<path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/>',
 }
 const icon=(name,size=20)=>`<svg class="ico" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
-const chapters = [
-  ['eye','审美启蒙','发现好看的秘密','#ffedab'],
-  ['ui','视觉设计基础','学会用色、排版与构图','#dcd7ff'],
-  ['ux','交互与体验','让每一次操作都顺手','#c8efdf'],
-  ['systems','大厂设计体系','读懂四家设计规范','#ffcfbd'],
-  ['cases','实战案例拆解','探索 Web 与 iOS 细节','#cce5ff'],
-  ['practice','审美训练营','练出自己的设计判断力','#ffd5e4']
-].map(([key,title,desc,color],i)=>({key,title,desc,color,n:i+1,lessons:window.book[key]}))
+const chapters = window.chapters
 const classes = chapters.flatMap(ch=>ch.lessons.map((item,j)=>({...item,ch,j,id:ch.n+'-'+(j+1)})))
 const lesson=id=>classes.find(c=>c.id===id)
 const pad=n=>String(n).padStart(2,'0')
 const slug=l=>pad(l.ch.n)+' / '+pad(l.j+1)
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const spot=n=>`<div class="spot spot-${n}" aria-hidden="true"></div>`
+const coverArt=c=>c.art?`<div class="spot chapter-art" aria-hidden="true">${c.art}</div>`:spot(c.n)
 let state={view:'grid',done:[],saved:[],notes:{},last:null,answers:{}}, persist=true
 const key='guide:v1'
 try{Object.assign(state,JSON.parse(localStorage.getItem(key)));localStorage.setItem(key,JSON.stringify(state))}catch{persist=false}
@@ -56,17 +50,18 @@ function topbar(page){
 const foot=()=>`<footer><span>UI/UE 设计图鉴 <b>✳</b> 设计小百科</span><button data-do="up">回到顶部 ${icon('up',16)}</button></footer>`
 function cards(){
   return chapters.map(c=>{
+    const count=c.lessons.length
     const done=c.lessons.filter((x,i)=>state.done.includes(c.n+'-'+(i+1))).length
     return `<a class="cover" href="#${c.n}-1" style="--tint:${c.color}"><span class="chapter-code">CHAPTER ${pad(c.n)}</span>
     <h3>${c.title}</h3><p>${c.desc}</p>
-    <small>${icon(done===6?'check':'book',17)}${done===6?'已读完':done?'已读 '+done+' / 6 节':'6 节'}</small>
-    ${spot(c.n)}<span class="go">${icon('arrow',19)}</span></a>`}).join('')
+    <small>${icon(done===count?'check':'book',17)}${done===count?'已读完':(done?'已读 '+done+' / ':'')+count+' 节'}</small>
+    ${coverArt(c)}<span class="go">${icon('arrow',19)}</span></a>`}).join('')
 }
 function line(l){
   return `<a class="line" href="#${l.id}"><span>${pad(l.j+1)}</span>${l.title}${state.done.includes(l.id)?icon('check',16):icon('right',16)}</a>`
 }
 function list(){
-  return chapters.map(c=>`<section class="catalog"><div style="--tint:${c.color}">${spot(c.n)}<small>CHAPTER ${pad(c.n)}</small><h3>${c.title}</h3></div>
+  return chapters.map(c=>`<section class="catalog"><div style="--tint:${c.color}">${coverArt(c)}<small>CHAPTER ${pad(c.n)}</small><h3>${c.title}</h3></div>
     <div>${classes.filter(l=>l.ch===c).map(line).join('')}</div></section>`).join('')
 }
 function home(atChapters){
@@ -77,19 +72,19 @@ function home(atChapters){
     <div class="lead"><div class="eyebrow">${icon('star',20)} INTERACTIVE DESIGN GUIDE</div>
     <h1><span>UI/UE</span> <b>设计图鉴<svg class="marker" viewBox="0 0 360 28" preserveAspectRatio="none" aria-hidden="true"><path d="M2 16Q166 -5 354 8L349 19Q225 9 17 27L19 23 4 25Z" fill="#ffdb39"/><path d="M12 20Q221 -1 359 12" fill="none" stroke="#ffdb39" stroke-width="4" stroke-linecap="round"/></svg><svg class="rays" viewBox="0 0 50 52" aria-hidden="true"><path fill="currentColor" d="M2 28 6 2l8 2-8 25ZM14 32 35 8l5 6-23 22ZM20 42l28-8v8l-27 4Z"/></svg></b></h1>
     <p>好看的界面，究竟好在哪里？<br>用图解、交互实验和真实案例，练出你的设计眼光。</p>
-    <div class="actions"><a class="action primary" href="#${last?.id||'1-1'}">${last?'继续阅读':state.done.length===36?'重新阅读':'开始阅读'}${icon('right',22)}</a>
+    <div class="actions"><a class="action primary" href="#${last?.id||'1-1'}">${last?'继续阅读':state.done.length===classes.length?'重新阅读':'开始阅读'}${icon('right',22)}</a>
     <button class="action shuffle" data-do="random">${icon('dice',22)}随机翻一页</button></div>
     </div><div class="picture"><img src="assets/guide.png" alt="拿着放大镜研究界面的蓝色小书" fetchpriority="high"></div>
   </section>
-  <section id="chapters"><div class="section-head"><h2>${icon('stack',29)}章节目录</h2><span>6 章 <i>·</i> 36 节</span>
+  <section id="chapters"><div class="section-head"><h2>${icon('stack',29)}章节目录</h2><span>${chapters.length} 章 <i>·</i> ${classes.length} 节</span>
     <div class="switcher">${['grid','list'].map((v,i)=>`<button data-do="${v}" aria-label="${i?'列表':'网格'}视图" title="${i?'列表':'网格'}视图" aria-pressed="${state.view===v}">${icon(v,19)}</button>`).join('')}</div></div>
     <div id="shelf" class="${state.view}">${state.view==='grid'?cards():list()}</div></section>
     ${foot()}</div>`
   if(atChapters)$('#chapters').scrollIntoView()
 }
 function sideNav(l){
-  return `<div class="toc-head"><a href="#chapters">${icon('left',17)}章节目录</a><small>${state.done.length} / 36 已读</small></div>
-  <div class="progress"><i style="width:${state.done.length/36*100}%"></i></div>
+  return `<div class="toc-head"><a href="#chapters">${icon('left',17)}章节目录</a><small>${state.done.length} / ${classes.length} 已读</small></div>
+  <div class="progress"><i style="width:${state.done.length/classes.length*100}%"></i></div>
   ${chapters.map(ch=>`<details ${ch===l.ch?'open':''}><summary><i style="background:${ch.color}">${pad(ch.n)}</i>${ch.title}${icon('down',16)}</summary>
   ${classes.filter(item=>item.ch===ch).map(item=>`<a href="#${item.id}" ${item===l?'aria-current="page"':''}>${state.done.includes(item.id)?icon('check',15):'<em>'+pad(item.j+1)+'</em>'}<span>${item.title}</span></a>`).join('')}</details>`).join('')}`
 }
@@ -151,11 +146,11 @@ function head(title,summary,n){
 function index(){
   main.innerHTML=`<div class="wrap inner">${head('知识索引',window.terms.length+' 个设计术语，点击词条跳到对应图解。',1)}
   <div class="filters">${['全部',...chapters.map(c=>c.title)].map((v,i)=>`<button data-filter="${i}" aria-pressed="${i===indexChapter}">${v}</button>`).join('')}</div>
-  <div class="terms">${window.terms.filter(t=>!indexChapter||t[3][0]==indexChapter).map(termCard).join('')}</div>${foot()}</div>`
+  <div class="terms">${window.terms.filter(t=>!indexChapter||t[3].startsWith(indexChapter+'-')).map(termCard).join('')}</div>${foot()}</div>`
 }
 function library(notes){
   const rows=classes.filter(l=>notes?state.notes[l.id]:state.saved.includes(l.id))
-  main.innerHTML=`<div class="wrap inner library">${head(notes?'我的笔记':'我的收藏',`全书已读 ${state.done.length} / 36 节　·　答对 ${classes.filter(l=>l.quiz.answer===state.answers[l.id]).length} 道题`,6)}
+  main.innerHTML=`<div class="wrap inner library">${head(notes?'我的笔记':'我的收藏',`全书已读 ${state.done.length} / ${classes.length} 节　·　答对 ${classes.filter(l=>l.quiz.answer===state.answers[l.id]).length} 道题`,6)}
    <div class="filters"><a href="#saved" aria-pressed="${!notes}">收藏 ${state.saved.length}</a><a href="#notes" aria-pressed="${notes}">笔记 ${Object.keys(state.notes).length}</a>
    ${notes&&rows.length?`<button data-do="export">${icon('download',17)}导出笔记</button>`:''}</div>
    ${rows.length?rows.map(l=>`<div class="shelf-item"><a href="#${l.id}"><small>${slug(l)}　${l.ch.title}</small><h3>${l.title}</h3>${notes?`<p>${safe(state.notes[l.id])}</p>`:''}</a>
