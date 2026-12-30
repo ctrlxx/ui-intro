@@ -1,6 +1,14 @@
 // 智能体篇的画具与实验台。所有结果由本页的规则算出，练习不调用模型或外部工具。
 (() => {
   const sources = {
+    codex:['OpenAI · Codex CLI','https://developers.openai.com/codex/cli/'],
+    builds:['OpenAI · Build skills','https://developers.openai.com/codex/skills/'],
+    cost:['Federal Reserve Education · Opportunity Cost','https://www.federalreserveeducation.org/teaching-resources/economics/scarcity/opportunity-cost'],
+    project:['OpenAI · Custom instructions with AGENTS.md','https://developers.openai.com/codex/guides/agents-md/'],
+    words:['W3C WAI · Transcribing Audio to Text','https://www.w3.org/WAI/media/av/transcribing/'],
+    functional:['W3C WAI · Functional Images','https://www.w3.org/WAI/tutorials/images/functional/'],
+    history:['GitHub Docs · Viewing and understanding files','https://docs.github.com/en/repositories/working-with-files/using-files/viewing-and-understanding-files'],
+    think:['Nielsen Norman Group · Thinking Aloud','https://www.nngroup.com/articles/thinking-aloud-the-1-usability-tool/'],
     agent:['Anthropic · Building effective agents','https://www.anthropic.com/research/building-effective-agents'],
     context:['Anthropic · Effective context engineering for AI agents','https://www.anthropic.com/research/effective-context-engineering-for-ai-agents'],
     tool:['Anthropic · Writing effective tools for AI agents','https://www.anthropic.com/research/writing-tools-for-agents'],
@@ -13,6 +21,7 @@
     eval:['Anthropic · Demystifying evals for AI agents','https://www.anthropic.com/research/demystifying-evals-for-ai-agents'],
     test:['OpenAI · Evaluation best practices','https://developers.openai.com/api/docs/guides/evaluation-best-practices'],
     people:['Microsoft Research · Guidelines for Human-AI Interaction','https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/'],
+    truth:['OpenAI · Why language models hallucinate','https://openai.com/index/why-language-models-hallucinate/'],
     child:['UNICEF · Guidance on AI and children','https://www.unicef.org/innocenti/reports/policy-guidance-ai-children'],
     learn:['UNESCO · Guidance for generative AI in education and research','https://www.unesco.org/en/articles/guidance-generative-ai-education-and-research'],
     audio:['W3C WAI · Transcripts','https://www.w3.org/WAI/media/av/transcripts/'],
@@ -69,9 +78,12 @@
   const range=(label,min,max,start,unit='')=>({label,min,max,start,unit})
   const moves=(label,options,start,update)=>({label,options,start,update})
   function controls(c,i){
+    // 长时间轴的相邻秒可能落在同一个触屏像素，给手指一个精确的单步入口。
+    const fine=!c.options && c.max-c.min>100
     const input=c.options?
       c.options.map((label,j)=>`<button type="button" data-ag-choice="${j}">${label}</button>`).join(''):
-      `<label><input type="range" min="${c.min}" max="${c.max}" value="${c.start}" aria-label="${c.label}"><output></output></label>`
+      `<label><input type="range" min="${c.min}" max="${c.max}" value="${c.start}" aria-label="${c.label}"><output></output></label>
+      ${fine?'<button type="button" data-ag-step="-1">前一秒</button><button type="button" data-ag-step="1">后一秒</button>':''}`
     return `<fieldset data-ag-group="${i}"><legend>${c.label}${c.multiple?' · 可多选':''}</legend>${input}</fieldset>`
   }
   function lab(title,brief,fields,draw){
@@ -105,7 +117,14 @@
         groups.forEach((group,i)=>{
           const c=fields[i]
           if(!c.options){
-            group.querySelector('input').oninput=e=>{values[i]=Number(e.target.value);render()}
+            const range=group.querySelector('input')
+            range.oninput=()=>{values[i]=range.valueAsNumber;render()}
+            group.querySelectorAll('[data-ag-step]').forEach(b=>{
+              b.onclick=()=>{
+                range.valueAsNumber+=Number(b.dataset.agStep)
+                range.dispatchEvent(new Event('input'))
+              }
+            })
           }else group.querySelectorAll('button').forEach((b,j)=>{
             b.onclick=()=>{
               const value=values[i]

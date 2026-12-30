@@ -392,3 +392,15 @@ dialog::backdrop{background:#16172366}
   .hero .lead p{font-size:12px}
   .filters.topics button{padding-inline:10px}
 }
+
+/* 每张章卡依据可用宽度给题图留位，含双栏、三栏及放大后的窄卡。 */
+.topic-intro p{max-width:36em;text-wrap:pretty}
+.cover{container-type:inline-size}
+.cover:has(.chapter-art) p{max-width:56%;text-wrap:balance}
+.cover .chapter-art{width:40%;right:1.5%;max-width:158px}
+@container (max-width:260px){
+  .cover:has(.chapter-art) h3{font-size:20px}
+  .cover .chapter-art{width:36%;bottom:2%}
+  .cover:has(.chapter-art) p{max-width:59%;font-size:13px}
+}
+.words p a{color:#2245c0;text-decoration:underline;text-underline-offset:3px}
