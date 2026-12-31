@@ -26,7 +26,10 @@ export function loadBook(index) {
       extensions.add(window.chapters.at(-1).key)
     }
   }
-  return {chapters:window.chapters,terms:window.terms,files,extensions}
+  if(!window.insightBook || typeof window.renderInsight!=='function' || typeof window.insightLab!=='function')
+    throw new Error('书稿清单缺少 Insight 词表、阅读器或图解')
+  return {chapters:window.chapters,terms:window.terms,files,extensions,
+    insight:window.insightBook,insightIndex:window.insightIndex}
 }
 
 // 原书的插页分别依赖前面几份正文。后续新增章节都可独立加载。
@@ -35,7 +38,7 @@ const cases = ['cases','practice','plates-cases']
 const groups = new Map([['eye',vision],['ui',vision],['ux',vision],
   ['systems',['systems','plates-systems']],['cases',cases],['practice',cases]])
 
-export function outline({chapters,terms,files}) {
+export function outline({chapters,terms,files,insightIndex}) {
   const rows = chapters.map(({key,n,topic,part,title,desc,color,art,lessons})=>{
     // 智能体章节共用画具，正文之间互不依赖。先加载画具，再注册本章。
     const dependencies = groups.get(key) || (topic==='agents' ? ['agent-lab',key] : [key])
@@ -46,17 +49,17 @@ export function outline({chapters,terms,files}) {
   })
   const entries = rows.map(row=>JSON.stringify(row)).join(',\n  ')
   return '// 由 node build.mjs 生成。请修改章节源文件。\nwindow.chapters = [\n  '+
-    entries+'\n]\nwindow.terms = '+JSON.stringify(terms)+'\n'
+    entries+'\n]\nwindow.terms = '+JSON.stringify(terms)+'\nwindow.insightIndex = '+JSON.stringify(insightIndex)+'\n'
 }
 
 // 网页的全文搜索只需要文字。离线版直接查已嵌入的课文，避免再存一份全文。
-export function searchIndex({chapters}) {
+export function searchIndex({chapters,insight}) {
   const text = {}
   for(const ch of chapters) ch.lessons.forEach((l,i)=>{
     text[ch.n+'-'+(i+1)]=[l.intro,...l.sections.flat(),l.task,l.caption,l.plate.title,l.plate.caption,
       l.quiz.q,...l.quiz.options,l.quiz.why].join(' ').replace(/<[^>]+>/g,'')
   })
-  return '// 由 node build.mjs 生成。请修改章节源文件。\nwindow.searchText = '+JSON.stringify(text,null,2)+'\n'
+  return '// 由 node build.mjs 生成。请修改章节或 Insight 词条源文件。\nwindow.searchText = '+JSON.stringify({...text,...insight.text},null,2)+'\n'
 }
 
 export function bundle(index = read('index.html')) {
