@@ -17,6 +17,21 @@ const original={
   'Deadlock Freedom':['无死锁性'], Linearizability:['可线性化'],
   'Vacuously True':['空真','真空真','Vacuous Truth']
 }
+// 场景只要求能找到相关词条，同一句话可能有多条线索。
+const scenes=[
+  ['跳跃太难','coyote-time'],['跳晚了','coyote-time'],
+  ['轻飘飘','hitstop'],['打击感','hitstop','impact-frame'],
+  ['暴击','impact-frame'],['不够震撼','impact-frame'],
+  ['感觉很慢','perceived-latency'],['感觉慢','perceived-latency'],
+  ['点赞','optimistic-ui'],['点赞要等','optimistic-ui'],
+  ['网络不好','graceful-degradation'],['网络差','graceful-degradation'],
+  ['选项太多','progressive-disclosure'],
+  ['点哪里','information-scent'],['找不到入口','information-scent'],
+  ['转圈','liveness'],['一直转圈','liveness'],
+  ['互相卡住','deadlock-freedom','deadlock'],['互相等待','deadlock-freedom','deadlock'],
+  ['同一个座位','linearizability'],['抢座','linearizability'],['重复预订','linearizability'],
+  ['显示成功','vacuously-true'],['什么都没做','vacuously-true'],['空列表','vacuously-true','empty-state']
+]
 const saved={last:'7-6',notes:{'7-6':'<旧笔记>'},done:['1-1'],answers:{'1-1':1},saved:['1-1']}
 
 async function open(width,offline=false,reduce=false){
@@ -52,6 +67,16 @@ async function open(width,offline=false,reduce=false){
     await page.close()
   }
   return {page,requests,hold,go,close}
+}
+
+async function checkScenes(p,selector,hit){
+  const missing=[]
+  for(const [query,...ids] of scenes){
+    await p.fill(selector,query)
+    const links=await p.locator(hit).evaluateAll(items=>items.map(a=>a.hash))
+    for(const id of ids)if(!links.includes('#insight/'+id))missing.push([query,id])
+  }
+  assert.deepEqual(missing,[],selector+' · 场景漏查')
 }
 
 async function catalog(width,offline){
@@ -105,6 +130,7 @@ async function catalog(width,offline){
 
   // 两个搜索入口里的全部中英文名和别名，都应指向同一个稳定地址。
   const terms=entries.flatMap(e=>[e.zh,e.en,...e.aliases].map(q=>[q,'#insight/'+e.id]))
+  for(const [query] of scenes)assert(!terms.some(([name])=>name===query),'场景误作名称或别名 · '+query)
   async function checkTerms(selector,hit){
     const wrong=await p.evaluate(({selector,hit,terms})=>{
       const input=document.querySelector(selector)
@@ -116,8 +142,10 @@ async function catalog(width,offline){
     assert.deepEqual(wrong,[],selector+' · 有名称未排在第一位 '+JSON.stringify(wrong))
   }
   await checkTerms('#ix-query','.ix-card')
+  await checkScenes(p,'#ix-query','.ix-card')
   await p.keyboard.press('Control+k')
   await checkTerms('#filter','.result')
+  await checkScenes(p,'#filter','.result')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#panel',{state:'hidden'})
   await local.fill('')
@@ -156,7 +184,7 @@ async function catalog(width,offline){
   assert.deepEqual(after.answers,saved.answers)
   assert.equal(after.last,'8-1')
   await close()
-  console.log(width+' px · '+(offline?'断网单文件':'网页')+' · 12/12 原词、48 条图解、'+terms.length+' 个中英文名和别名、课文互链与旧存档通过')
+  console.log(width+' px · '+(offline?'断网单文件':'网页')+' · 12/12 原词、48 条图解、'+terms.length+' 个中英文名和别名、'+scenes.length+' 个场景、课文互链与旧存档通过')
 }
 
 async function slowPage(reduce){
@@ -207,6 +235,16 @@ async function slowPage(reduce){
   retry('fail')
   await p.waitForSelector('.search-info button:visible')
   assert(await target.evaluate(a=>a===document.activeElement))
+  // 首页尚未加载 Insight 书稿，场景命中必须来自补载的全文索引。
+  const index=hold('search-text.js')
+  const requested=p.waitForRequest(web+'search-text.js')
+  await p.fill('#filter','跳跃太难')
+  await requested
+  await p.waitForSelector('.search-info .flip')
+  assert.equal(await target.count(),0)
+  index()
+  await target.waitFor()
+  await checkScenes(p,'#filter','.result')
   await p.fill('#filter','收藏回滚')
   await p.waitForSelector('.result[href="#insight/optimistic-ui"]')
   assert(!requests.slice(count).some(f=>f.startsWith('insight/')||f.startsWith('chapters/')))
