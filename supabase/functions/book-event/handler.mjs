@@ -49,21 +49,37 @@ async function readEvent(req) {
 }
 
 const encoder = new TextEncoder()
-async function pseudonym(pepper, visitor) {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(pepper),
-    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+const hmac = { name: 'HMAC', hash: 'SHA-256' }
+async function visitorKey(url, secret, pepper) {
+  // 已有独立密钥时保持原有统计口径。配置损坏时停止写入。
+  if (pepper !== undefined) {
+    if (typeof pepper !== 'string' || !/^[a-f0-9]{64}$/.test(pepper)) return null
+    return crypto.subtle.importKey('raw', encoder.encode(pepper), hmac, false, ['sign'])
+  }
+  // 托管环境只用新版服务端密钥派生不可导出的统计子密钥，按项目和用途隔离。
+  if (!url || typeof secret !== 'string' || !/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(secret)) return null
+  const source = await crypto.subtle.importKey('raw', encoder.encode(secret), 'HKDF', false, ['deriveKey'])
+  return crypto.subtle.deriveKey({
+    name: 'HKDF', hash: 'SHA-256', salt: encoder.encode(url),
+    info: encoder.encode('ui-intro/book-event/visitor/v1')
+  }, source, { ...hmac, length: 256 }, false, ['sign'])
+}
+
+async function pseudonym(key, visitor) {
   const digest = await crypto.subtle.sign('HMAC', key, encoder.encode('book:v1:' + visitor))
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('')
 }
 
 export function createHandler({ url, secret, pepper }, send = fetch) {
+  const key = visitorKey(url, secret, pepper).catch(() => null)
   return async function handle(req) {
     if (req.headers.get('origin') !== origin) return new Response(null, { status: 403 })
     const reply = status => new Response(null, { status, headers: cors })
     if (req.method === 'OPTIONS') return reply(204)
     if (req.method !== 'POST') return reply(405)
     if (req.headers.get('sec-gpc') === '1' || req.headers.get('dnt') === '1') return reply(204)
-    if (!url || !secret || !/^[a-f0-9]{64}$/.test(pepper)) return reply(503)
+    const signingKey = await key
+    if (!url || !secret || !signingKey) return reply(503)
     if (new URL(req.url).search) return reply(400)
     if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415)
     if (Number(req.headers.get('content-length')) > maxBytes) return reply(413)
@@ -82,7 +98,7 @@ export function createHandler({ url, secret, pepper }, send = fetch) {
       const response = await send(url + '/rest/v1/rpc/record_book_event', {
         method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(5000),
         body: JSON.stringify({
-          p_id: data.id, p_visitor: await pseudonym(pepper, data.visitor),
+          p_id: data.id, p_visitor: await pseudonym(signingKey, data.visitor),
           p_page: data.page, p_action: data.action
         })
       })

@@ -103,3 +103,36 @@ test('无法写入、配置缺失、达到限额均不泄露内部错误', async
     assert.equal(await result.text(),'')
   }
 })
+
+test('托管环境按项目和用途派生密钥，冷启动和重复请求保持访客编号稳定', async () => {
+  const secret = 'sb_secret_' + 'x'.repeat(32)
+  const runtime = { url:options.url, secret }
+  const visitors = []
+  const send = async (_, init) => {
+    const { p_visitor } = JSON.parse(init.body)
+    assert.match(p_visitor, /^[a-f0-9]{64}$/)
+    assert(!init.body.includes(event.visitor) && !init.body.includes(secret))
+    visitors.push(p_visitor)
+    return Response.json(true)
+  }
+  const record = async (opts, body=event) => {
+    const result = await createHandler(opts,send)(request(body))
+    assert.equal(result.status,204)
+    assert.equal(await result.text(),'')
+    return visitors.at(-1)
+  }
+  const first = await record(runtime)
+  assert.equal(await record(runtime, { ...event, id:crypto.randomUUID(), action:'start' }),first)
+  assert.notEqual(await record(runtime, { ...event, visitor:crypto.randomUUID() }),first)
+  assert.notEqual(await record({ ...runtime,url:'https://other.invalid' }),first)
+  assert.notEqual(await record({ ...runtime,secret:secret+'x' }),first)
+  const own = await record({ ...runtime,pepper:options.pepper })
+  assert.equal(own,await record(options))
+  assert.notEqual(own,first)
+  const before = visitors.length
+  for (const bad of [{ pepper:'' },{ pepper:'invalid' },{ secret:'sb_publishable_'+'x'.repeat(32) },
+    { secret:'sb_secret_short' },{ secret:undefined },{ url:undefined }]) {
+    assert.equal((await createHandler({ ...runtime,...bad },send)(request())).status,503)
+  }
+  assert.equal(visitors.length,before)
+})

@@ -87,7 +87,7 @@
     // 静态托管也可能返回空脚本。阅读器若已接手，开场画面就已移除。
     window.addEventListener('load',openingFailed,{once:true})
     // 只填公开的 Supabase Project Ref。未配置、镜像站点和离线版均不加载统计模块。
-    const bookAnalyticsRef = ''
+    const bookAnalyticsRef = 'mvaygfgcovvmbymdwxns'
     if(/^[a-z0-9]{20}$/.test(bookAnalyticsRef) && location.origin==='https://ui.czk.ai' && self===top){
       window.addEventListener('load',()=>{
         import('./analytics.js').then(m=>m.start(bookAnalyticsRef)).catch(()=>{})

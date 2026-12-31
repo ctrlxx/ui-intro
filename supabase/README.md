@@ -2,7 +2,9 @@
 
 数据流为正式站点 → `book-event` Edge Function → 仅限后台调用的写入函数 → 私有 `book_analytics` 表。每次允许的事件只更新当天访客计数和页面操作汇总，两张表之间没有逐次事件关联。前端不使用 Supabase 客户端密钥。
 
-## 首次启用
+## 部署与更新
+
+生产项目为 `mvaygfgcovvmbymdwxns`。对应的网页配置是 `index.html` 中的 `bookAnalyticsRef`。更新前核对项目编号，部署脚本会拒绝把已配置的网页切到其他项目。若为独立的副本部署，先清空副本中的编号，再修改允许的站点来源。
 
 1. 为小百科选一个有权限管理的 Supabase 项目，优先使用独立项目。在 Dashboard 核对所属组织、区域和费用，记下 20 位 Project Ref。使用默认的 Data API 和 `public` schema，保持 `book_analytics` 不对外暴露。数据库需支持 PostgreSQL 15 以上及 Supabase Cron。
 2. 用 Node.js 22 在仓库根目录登录并预览。令牌只在自己的终端和官方登录页处理。把下面的示例编号换成目标项目编号。
@@ -12,17 +14,19 @@ npx --yes supabase@3.8.0 login
 node supabase/deploy.mjs abcdefghijklmnopqrst
 ```
 
-3. 核对预览中的目标与待执行迁移。本仓库的首次迁移是 `20261231044000_book_analytics.sql`。已有数据库出现无关迁移或同名函数时，先核对其归属。不要重置远端库或覆盖其他应用。确认后执行部署并复查变动。
+3. 核对预览中的目标与待执行迁移。本仓库的首次迁移是 `20261231065410_book_analytics.sql`，已在生产项目执行。已有数据库出现无关迁移或同名函数时，先核对其归属。不要重置远端库或覆盖其他应用。确认后执行部署并复查变动。
 
 ```sh
 node supabase/deploy.mjs abcdefghijklmnopqrst --apply
 git diff -- index.html
 ```
 
-脚本固定使用 Supabase CLI 3.8.0，也可用 `SUPABASE_BIN` 指向本机同版本 CLI。它先检查权限、预览并推送迁移，不修改 Vault 和其他应用配置。首次在系统临时目录用仅本人可读写的文件传递随机生成的 `BOOK_ANALYTICS_KEY`，完成后删除文件。重跑会保留已有的密钥。Edge Function 从运行环境获取数据库 API 密钥。单独部署 `book-event` 后，脚本用空对象确认服务拒绝无效事件，不添加测试访客。检查通过才把公开 Project Ref 填入本地 `index.html`。若部署中途失败，已完成的后端步骤可能保留，排除问题后可重跑。
+脚本固定使用 Supabase CLI 3.8.0，也可用 `SUPABASE_BIN` 指向本机同版本 CLI。它先预览再推送迁移，不修改 Vault、函数密钥或其他应用配置。单独部署 `book-event` 后，脚本用空对象确认服务拒绝无效事件，不添加测试访客。检查通过才把公开 Project Ref 填入本地 `index.html`。若部署中途失败，已完成的后端步骤可能保留，排除问题后可重跑。
+
+函数从 [Edge Runtime](https://supabase.com/docs/guides/functions/secrets) 读取 `SUPABASE_SECRET_KEYS` 的 `default`，通过 HKDF-SHA-256 按项目和用途派生不可导出的 HMAC 密钥。独立配置的 `BOOK_ANALYTICS_KEY` 优先，必须是 32 字节随机数的小写十六进制文本。仅有旧版 `service_role` 的项目必须配置独立密钥。无有效配置时函数返回 503。
 
 4. 按仓库流程审核网页变动。线上需要一同托管 `analytics.js`。不需要把密钥写入任何网页、仓库、PR 或聊天。发布前可以先用本地测试验证写入。发布后在 HTTPS 站点同意统计、打开任一小节，在浏览器网络面板核对 POST 返回 204，再用管理员报表查当日计数。主动访问会计入真实流量。
-5. 紧急停用时可以在 Supabase 停用该函数，随后把 `index.html` 的 `bookAnalyticsRef` 改回空字符串并发布。停用前端不会删除历史统计。密钥意外泄露时立即轮换，轮换 `BOOK_ANALYTICS_KEY` 会让已有浏览器重新计入新访客。
+5. 紧急停用时可以在 Supabase 停用该函数，随后把 `index.html` 的 `bookAnalyticsRef` 改回空字符串并发布。停用前端不会删除历史统计。密钥意外泄露时立即轮换。更换派生所用的默认服务端密钥，或新增、更换、移除独立统计密钥，都会让已有浏览器重新计入新访客。解读留存时需标明变更日期。
 
 网站限定来源为 `https://ui.czk.ai`。镜像、HTTP、嵌入页面和离线文件不会发起统计。更换域名时应同步修改前端、函数、部署探测与测试。不建议让 HTTP 继续承载阅读服务。切换到强制 HTTPS 前，先提醒旧 HTTP 读者导出笔记并保留进度，因为[浏览器按协议隔离本地存储](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage)。
 
