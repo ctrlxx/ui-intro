@@ -1058,7 +1058,7 @@ game: [
     note:'晚按时保留的是起跳资格。快落地时跳早了，要暂存那次按键，去看「输入缓冲」。',
     request:'走出平台后不超过 100 毫秒仍可跳。起跳即消耗资格，落地才恢复。',
     connect:'用「边界测试」检查第 100 毫秒能否跳', lesson:'14-1',
-    keys:'跳晚 跳晚了 离地后起跳 悬崖 容错 平台跳跃', lab:'jump', see:['input-buffering','variable-jump-height'], refs:['jump']
+    keys:'跳晚 跳晚了 离地后起跳 悬崖 容错 平台跳跃 跳跃太难', lab:'jump', see:['input-buffering','variable-jump-height'], refs:['jump']
   },
   {
     id:'input-buffering', zh:'输入缓冲', en:'Input Buffering', aliases:['预输入','Input Buffer'],
@@ -1088,7 +1088,7 @@ game: [
     note:'顿帧改的是时间。画面照常前进也能插入一张夸张的冲击帧。挨打后暂时不能行动还要看受击硬直。',
     request:'只在拳套首次命中铃铛时，暂停双方动作 2 个逻辑帧。期间继续采集按键，不重复计分，挥空不暂停。',
     connect:'看看「动效」怎样用节奏告诉人发生了什么', lesson:'2-6',
-    keys:'打击感 卡一下 打中 暂停 命中停顿 定格', lab:'impact', see:['impact-frame','hitstun'], refs:['stop','impact']
+    keys:'打击感 卡一下 打中 暂停 命中停顿 定格 轻飘飘', lab:'impact', see:['impact-frame','hitstun'], refs:['stop','impact']
   },
   {
     id:'impact-frame', zh:'冲击帧', en:'Impact Frame', aliases:['爆发帧','Impact Frames'],
@@ -1098,7 +1098,7 @@ game: [
     note:'这里用的是动画里的说法。它描述这格怎么画。只画重音也可以不加时长，不需要让整屏明暗交替。',
     request:'在碰铃的第一格，用局部星芒和轮廓强调接触点，下一格恢复原画。保持总格数，禁用全屏闪白和反复明暗切换。',
     connect:'从「选择性注意」看星芒把目光引向哪里', lesson:'7-1',
-    keys:'打击感 命中特效 关键画面 闪白 碰撞 动画', lab:'impact', see:['hitstop','active-frames'], refs:['impact','stop']
+    keys:'打击感 命中特效 关键画面 闪白 碰撞 动画 暴击 不够震撼', lab:'impact', see:['hitstop','active-frames'], refs:['impact','stop']
   },
   {
     id:'hitstun', zh:'受击硬直', en:'Hitstun', aliases:['受创硬直','Hit Stun'],
@@ -1180,7 +1180,7 @@ ux: [
     note:'先给回音可能减轻不确定感。要知道读者觉得哪版更快，得问他们。用秒表只能量出实际经过的时间。',
     request:'查书后立即标明正在查哪本书。两版都用同样的等候时间，分别询问读者何时觉得按键生效，并记录重复点击次数。',
     connect:'体验一下，按下后立刻给「反馈」有什么差别', lesson:'3-3',
-    keys:'加载慢 等待 卡住了 体感 首次反馈 觉得慢', lab:'latency', see:['response-time','skeleton-screen'], refs:['speed','latency','response']
+    keys:'加载慢 等待 卡住了 体感 首次反馈 觉得慢 感觉很慢 感觉慢', lab:'latency', see:['response-time','skeleton-screen'], refs:['speed','latency','response']
   },
   {
     id:'optimistic-ui', zh:'乐观式界面', en:'Optimistic UI', aliases:['乐观更新','Optimistic Update'],
@@ -1190,7 +1190,7 @@ ux: [
     note:'适合容易撤回、代价低的操作。连续修改要认清每次请求，旧失败不能覆盖新成功。只遇到超时，先查实际结果。',
     request:'点收藏立即点亮星标并标记待同步。明确失败时只回滚这次改动，说明原因并提供重试。若有新操作，先核对最新状态。',
     connect:'分清还在提交、已经成功和明确失败三种「状态」', lesson:'3-4',
-    keys:'收藏回滚 收藏失败 收藏撤回 点赞 回滚 先显示 后同步', lab:'save', see:['pessimistic-update','error-recovery'], refs:['react','updates']
+    keys:'收藏回滚 收藏失败 收藏撤回 点赞 回滚 先显示 后同步 点赞要等', lab:'save', see:['pessimistic-update','error-recovery'], refs:['react','updates']
   },
   {
     id:'graceful-degradation', zh:'优雅降级', en:'Graceful Degradation',
@@ -1200,7 +1200,7 @@ ux: [
     note:'只弹出「地图加载失败」还没给人路走。取书码和地址要能独立取得，否则地图和文字可能一起失效。',
     request:'互动地图不受支持或加载失败时，保留取书码、柜号和文字路线，提供单独的「重试地图」按钮。',
     connect:'断网后，哪些「状态」还得告诉读者？', lesson:'3-4',
-    keys:'降级 地图加载失败 弱网 断网 兜底 回退 兼容', lab:'fallback', see:['progressive-enhancement','error-recovery'], refs:['degrade','enhance']
+    keys:'降级 地图加载失败 弱网 断网 兜底 回退 兼容 网络不好 网络差', lab:'fallback', see:['progressive-enhancement','error-recovery'], refs:['degrade','enhance']
   },
   {
     id:'progressive-enhancement', zh:'渐进增强', en:'Progressive Enhancement', aliases:['渐进式增强'],
@@ -1302,7 +1302,7 @@ interaction: [
     note:'收起选项能省空间，也可能让人找不到。会改变费用、资格或关键结果的信息应在做决定之前就能看见。',
     request:'首屏保留份数、纸张和总价。把字号和页边距放在同名展开项内，收起后仍显示已选字号。',
     connect:'把「筛选」条件分成常用和偶尔用两组', lesson:'5-1',
-    keys:'隐藏选项 收起高级设置 高级选项 按需展开 更多设置', lab:'disclose', see:['information-scent','accordion'], refs:['disclosure']
+    keys:'隐藏选项 收起高级设置 高级选项 按需展开 更多设置 选项太多', lab:'disclose', see:['information-scent','accordion'], refs:['disclosure']
   },
   {
     id:'information-scent', zh:'信息气味', en:'Information Scent', aliases:['信息线索'],
@@ -1312,7 +1312,7 @@ interaction: [
     note:'渐进式披露决定哪些选项先收起。信息气味讲的是读者能否从外面的线索判断该去哪儿找。大箭头能引人注意，却未必说明去哪里。',
     request:'将「更多」改成「字号与页边距」。请没见过页面的同学找大字票，只记录第一次点哪里和他们预期看到什么。',
     connect:'用「树测试」检验入口名字能否带对路', lesson:'3-2',
-    keys:'找入口 找不到入口 链接命名 导航文案 路标 藏在哪', lab:'disclose', see:['progressive-disclosure','information-foraging-theory'], refs:['scent','disclosure']
+    keys:'找入口 找不到入口 链接命名 导航文案 路标 藏在哪 点哪里', lab:'disclose', see:['progressive-disclosure','information-foraging-theory'], refs:['scent','disclosure']
   },
   {
     id:'information-foraging-theory', zh:'信息觅食理论', en:'Information Foraging Theory', aliases:['信息觅食','信息搜寻理论'],
@@ -1424,7 +1424,7 @@ logic: [
     note:'先写明前提，比如服务最终恢复、待办能得到处理机会。只看有限时间的等待，无法证明它会永远等下去。限定几秒内答复是更具体的要求。',
     request:'在服务最终恢复、每张待办都能轮到且单次处理会结束的前提下，每张已受理借单最终都要进入成功或拒绝状态。',
     connect:'检查「行动循环」里哪些步骤可能一直等不到结果', lesson:'8-2',
-    keys:'最终响应 一直等待 永远排队 进展 最终完成', lab:'progress', see:['safety','deadlock-freedom'], refs:['temporal','live']
+    keys:'最终响应 一直等待 永远排队 进展 最终完成 转圈 一直转圈', lab:'progress', see:['safety','deadlock-freedom'], refs:['temporal','live']
   },
   {
     id:'safety', zh:'安全性', en:'Safety', aliases:['安全性质'],
@@ -1444,7 +1444,7 @@ logic: [
     note:'先说清语境。检查状态图里有没有彻底卡住的状态，与要求争锁时最终有人成功，强度可以不同。即使总有人成功，个别人仍可能饥饿。',
     request:'假定持锁者最终释放、参与争锁的线程持续获得运行机会。只要还有人争锁，最终至少有一个请求获得锁。另测每个请求能否轮到。',
     connect:'把「并行」工作画出来，看看谁能先推进', lesson:'11-5',
-    keys:'无死锁 总体进展 争锁 互斥锁 个人保证', lab:'queue', see:['deadlock','starvation'], refs:['locks','deadlock']
+    keys:'无死锁 总体进展 争锁 互斥锁 个人保证 互相卡住 互相等待', lab:'queue', see:['deadlock','starvation'], refs:['locks','deadlock']
   },
   {
     id:'deadlock', zh:'死锁', en:'Deadlock',
@@ -1454,7 +1454,7 @@ logic: [
     note:'等待本身很正常。要查谁在等谁、谁能解除等待。这里两种资源都只能独占，统一取用顺序可以切断这条等待环。',
     request:'所有同时需要登记簿和印章的操作都先锁登记簿，再锁印章，结束后释放两把锁。测试两窗口同时启动的情况。',
     connect:'哪些「并行」步骤会互相等对方交出材料？', lesson:'11-5',
-    keys:'互相等待 卡死 循环等待 互锁 两把锁', lab:'queue', see:['livelock','deadlock-freedom'], refs:['deadlock','locks']
+    keys:'互相等待 卡死 循环等待 互锁 两把锁 互相卡住', lab:'queue', see:['livelock','deadlock-freedom'], refs:['deadlock','locks']
   },
   {
     id:'livelock', zh:'活锁', en:'Livelock',
@@ -1494,7 +1494,7 @@ logic: [
     note:'重叠只给排序留下选择。每个读数仍须符合整条顺序。仅有这一次读取时，读到 2 无论如何都说不通。',
     request:'记录同一块牌子每次读写的发起、返回和结果。初值为 0 且仅写一次 1 时，写成功返回后发起的读必须得到 1，重叠读逐条核对合法顺序。',
     connect:'画出「并行」时间线，先找出没有重叠的两次操作', lesson:'11-5',
-    keys:'并发读写 读写时序 读旧值 实时顺序 线性化点 写后读', lab:'order', see:['sequential-consistency','race-condition'], refs:['linear','realTime']
+    keys:'并发读写 读写时序 读旧值 实时顺序 线性化点 写后读 同一个座位 抢座 重复预订', lab:'order', see:['sequential-consistency','race-condition'], refs:['linear','realTime']
   },
   {
     id:'sequential-consistency', zh:'顺序一致性', en:'Sequential Consistency',
@@ -1524,7 +1524,7 @@ logic: [
     note:'若要同时保证有人参加，必须另查人数。示例假定名单是逐项填好的普通数组。JavaScript 的 every 会跳过稀疏数组的空位。',
     request:'先确认成绩数组已逐项填好。只有 scores.length > 0 且 scores.every(x => x >= 60) 时，才显示「全员通过」。空数组显示「尚无人参加」。',
     connect:'没有可选项时，「全选」该怎么显示？', lesson:'4-3',
-    keys:'空列表 every 空数组 全部通过 全称量词 全称量化 没有反例 空集 蕴含', lab:'truth', see:['existential-quantification','empty-state'], refs:['emptySet','every']
+    keys:'空列表 every 空数组 全部通过 全称量词 全称量化 没有反例 空集 蕴含 显示成功 什么都没做', lab:'truth', see:['existential-quantification','empty-state'], refs:['emptySet','every']
   },
   {
     id:'existential-quantification', zh:'存在量化', en:'Existential Quantification', aliases:['存在量词','∃'],
