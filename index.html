@@ -22,6 +22,7 @@
       function apply(){
         root.dataset.theme=choice==='system'?(system?.matches?'dark':'light'):choice
         meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()
+        document.dispatchEvent(new Event('bookthemechange'))
       }
       apply()
       system?.addEventListener?.('change',()=>{if(choice==='system')apply()})

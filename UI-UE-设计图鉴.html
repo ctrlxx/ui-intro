@@ -22,6 +22,7 @@
       function apply(){
         root.dataset.theme=choice==='system'?(system?.matches?'dark':'light'):choice
         meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()
+        document.dispatchEvent(new Event('bookthemechange'))
       }
       apply()
       system?.addEventListener?.('change',()=>{if(choice==='system')apply()})
@@ -159,15 +160,38 @@ main:focus{outline:none}
 kbd{margin-left:auto;font:500 12px/20px system-ui;background:var(--control,#f4f3ee);color:var(--grey);padding:0 5px;border:1px solid var(--rule);border-radius:5px}
 .saved{font-size:15px;gap:7px;font-weight:600;white-space:nowrap}
 .menu{display:none}
-.theme-picker{position:relative;display:flex;align-items:center;flex:none;font-size:14px;font-weight:600}
-.theme-picker select{appearance:none;border:1px solid var(--outline,#c9c9c4);border-radius:24px;padding:0 26px 0 35px;height:40px;cursor:pointer;background:var(--surface);text-align-last:center}
-.theme-picker select:hover{border-color:var(--ink)}
-.theme-picker .ico{position:absolute;pointer-events:none}
-.theme-picker .ico:first-child{left:10px;color:var(--blue)}
-.theme-picker .ico:nth-child(2){left:10px;color:var(--marker)}
-.theme-picker .ico:last-child{right:8px}
-[data-theme=light] .theme-picker .ico:nth-child(2),[data-theme=dark] .theme-picker .ico:first-child{display:none}
+.theme-picker{display:flex;align-items:center;flex:none;gap:10px}
 .dialog-head .theme-picker{margin-left:auto}
+.theme-auto{height:44px;font-size:13px;font-weight:600;white-space:nowrap;border-radius:6px;color:var(--grey)}
+.theme-auto:hover,.theme-auto[aria-pressed=true]{color:var(--blue)}
+.theme-auto[aria-pressed=true]{text-decoration:underline 2px;text-underline-offset:5px}
+.theme-switch{width:90px;height:44px;border-radius:24px;display:grid;align-items:center}
+.theme-sky{display:block;position:relative;overflow:hidden;isolation:isolate;aspect-ratio:5/2;border-radius:24px;background:linear-gradient(transparent,#ffffff20) #2683ed;forced-color-adjust:none}
+.theme-sky svg{display:block;width:100%;height:100%}
+.theme-sky::after,.theme-orb::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.theme-sky::after{box-shadow:inset 0 0 0 1.6px var(--edge),inset 0 3px 5px #0b245e66}
+/* 光圈和日月共用一条轨迹，云层从两者之间经过。 */
+.theme-sky::before,.theme-orb{position:absolute;top:12.5%;left:5%;width:30%;height:75%;border-radius:50%}
+.theme-sky::before{content:"";box-shadow:0 0 0 7px #ffffff24,0 0 0 15px #ffffff22,0 0 0 24px #ffffff1f}
+.theme-sky>svg{position:relative}
+.theme-stars{opacity:0;transform:translateY(-32px)}
+.theme-orb{overflow:hidden;background:#ffda36;box-shadow:0 1px 3px #0c214580,0 0 0 1px #17294e99}
+.theme-orb::after{box-shadow:inset 1px 2px 1px #ffffff94,inset -1px -3px 1px #46271530}
+.theme-moon{border-radius:50%;background:#e4ebff;transform:translateX(102%) rotate(35deg)}
+[aria-checked=true] .theme-sky{background-color:#152059}
+[aria-checked=true] .theme-sky::before,[aria-checked=true] .theme-orb{transform:translateX(200%)}
+[aria-checked=true] .theme-far{transform:translate(6px,40px)}
+[aria-checked=true] .theme-near{transform:translate(14px,34px)}
+[aria-checked=true] .theme-stars,[aria-checked=true] .theme-moon{opacity:1;transform:none}
+@media(prefers-reduced-motion:no-preference){
+ .theme-sky{transition:background-color .5s ease-in-out}
+ .theme-sky::after{transition:box-shadow .5s ease-in-out}
+ .theme-sky::before,.theme-orb{transition:transform .52s cubic-bezier(.4,0,.18,1)}
+ .theme-moon{transition:transform .5s cubic-bezier(.5,0,.25,1)}
+ .theme-far{transition:transform .45s ease-in-out}
+ .theme-near{transition:transform .38s ease-in-out}
+ .theme-stars{transition:transform .52s cubic-bezier(.5,0,.22,1),opacity .48s ease-in}
+}
 #meter{background:var(--blue);position:absolute;top:100%;height:3px}
 .hero{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;isolation:isolate;padding:clamp(35px,3.45vw,54px) 0 clamp(40px,3.5vw,58px)}
 .lead{position:relative;z-index:1}
@@ -370,7 +394,7 @@ dialog{color:var(--ink);width:min(580px,92vw);max-height:82vh;max-height:82dvh;b
 dialog::backdrop{background:var(--backdrop,#16172366)}
 .dialog-head{margin-bottom:18px;gap:12px}
 .dialog-head h2{line-height:1.3;font-size:23px}
-.dialog-head button,.menu{flex:none;width:36px;height:36px;border-radius:50%;background:var(--control,#eeeee9)}
+.dialog-head>button,.menu{flex:none;width:36px;height:36px;border-radius:50%;background:var(--control,#eeeee9)}
 .menu-links a,.result{border-top:1px solid var(--rule);padding:15px 0;gap:16px;font-weight:550}
 .menu-links a{display:block}
 .field{border:1.5px solid var(--edge);background:var(--field,white);border-radius:11px;padding:0 14px;gap:10px}
@@ -627,7 +651,7 @@ dialog:has(#filter){margin-top:min(10vh,80px)}
 }
 [data-theme=dark] .spot.art-wait::before{background:var(--control)}
 
-/* 在窄屏保留完整选项和独立触摸区域。 */
+/* 在窄屏保留两个独立触摸区域。 */
 @media(max-width:1240px){
  .topbar{gap:28px}.topbar nav{gap:21px}
 }
@@ -639,25 +663,33 @@ dialog:has(#filter){margin-top:min(10vh,80px)}
  .search{width:38px;padding:0;justify-content:center;background:none;border:none}
  .search span,.search kbd{display:none}
 }
+@media(max-width:440px),(min-width:721px) and (max-width:880px){
+ .theme-picker{gap:4px}
+ .theme-switch{width:80px}
+ .theme-auto{width:32px;font-size:12px}
+ .theme-auto span{display:none}
+ .theme-auto::before{content:"自动"}
+}
 @media(max-width:800px){
  .topbar{gap:12px}.topbar nav{gap:12px}.tools{gap:7px}
- .theme-picker{font-size:13px}
- .theme-picker select{padding:0 20px 0 8px}
- .theme-picker .ico:not(:last-child){display:none}
- .theme-picker .ico:last-child{right:5px}
 }
 @media(max-width:720px){
  .topbar nav{display:none}.menu{display:block;background:none}
- .tools a,.tools button{width:38px;height:42px;justify-content:center}
+ .tools a,.tools>button{width:38px;height:42px;justify-content:center}
  .tools{gap:4px}
  .dialog-head{gap:8px}
 }
+@media(max-width:390px){
+ .topbar{width:calc(100% - 24px);gap:4px}.tools{gap:2px}
+}
+@media(max-width:374px){
+ .theme-switch{width:70px}
+}
 @media(max-width:359px){
- .topbar{gap:3px}.tools{gap:1px}
+ .topbar{width:calc(100% - 20px);gap:2px}.tools{gap:1px}
  .brand{font-size:17px;gap:4px}.brand img{width:31px}
- .tools a,.tools button{width:35px}
- .theme-picker{font-size:12px}
- .dialog-head h2{font-size:18px}
+ .tools a,.tools>button{width:35px}
+ .dialog-head{gap:4px}.dialog-head h2{font-size:18px}
 }
 :root{--book-ready:1}
 
@@ -8640,8 +8672,6 @@ const paths = {
   star:'<path d="M12 1v22M1 12h22M4.22 4.22l15.56 15.56m0-15.56L4.22 19.78" stroke-width="3.8" stroke-linecap="butt"/>',
   stack:'<path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
   download:'<path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/>',
-  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
-  moon:'<path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/><path d="M17 3v6m-3-3h6"/>',
 }
 const icon=(name,size=20)=>`<svg class="ico" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
 const chapters = window.chapters
@@ -8802,19 +8832,43 @@ function toast(message){
   clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>el.classList.remove('show'),2100)
 }
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{persist=false}}
-// 模态框打开时，顶部导航不可操作。两处使用同一个原生选择器，不重画正在阅读的内容。
+// 弹窗打开时页顶不可操作。两处共用同一幅小图，切换时只更新按钮状态。
 function themePicker(){
-  const options=[['system','跟随系统'],['light','浅色'],['dark','暗色']]
-  return `<label class="theme-picker">${icon('sun',18)}${icon('moon',18)}
-    <select aria-label="外观模式" autocomplete="off">${options.map(([key,name])=>
-      `<option value="${key}" ${window.bookTheme.choice===key?'selected':''}>${name}</option>`).join('')}</select>
-    ${icon('down',14)}</label>`
+  return `<div class="theme-picker">
+    <button type="button" class="theme-switch" data-do="theme" role="switch" aria-label="暗色模式">
+      <span class="theme-sky" aria-hidden="true">
+        <svg viewBox="0 0 100 40" fill="#fff">
+          <g class="theme-stars">
+            <path d="M21 8q.6 6 6 7-5.4.8-6 7-.8-6.2-6-7 5.2-1 6-7Zm22 10q.5 4 4.5 5-4 .6-4.5 5-.6-4.4-4.5-5 4-1 4.5-5Z"/>
+            <path fill="#ffe28a" d="m32 25 1.2 3 3 1-3 1-1.2 3-1-3-3-1 3-1Z"/>
+            <circle cx="10" cy="21" r="1.3"/><circle cx="19" cy="29" r="1"/><circle cx="33" cy="11" r="1.4"/>
+            <circle cx="51" cy="9" r="1"/><circle cx="56" cy="29" r="1.2"/>
+          </g>
+          <path class="theme-far" fill="#c2e4ff" d="M14 42a12 12 0 0 1 17-12 13 13 0 0 1 17-8 12 12 0 0 1 19-7 13 13 0 0 1 17-8Q94-3 104 4v38Z"/>
+          <path class="theme-near" d="M23 42a15 15 0 0 1 19-10 13 13 0 0 1 19-5 11 11 0 0 1 16-6 15 15 0 0 1 26-5v26Z"/>
+        </svg>
+        <span class="theme-orb">
+          <svg class="theme-moon" viewBox="0 0 30 30" fill="#9daac7">
+            <circle cx="10" cy="18.5" r="4.5"/><circle cx="16" cy="8" r="3"/><circle cx="22" cy="18" r="2.5"/>
+          </svg>
+        </span>
+      </span>
+    </button>
+    <button type="button" class="theme-auto" data-do="autoTheme" aria-label="自动跟随系统"><span>跟随系统</span></button>
+  </div>`
 }
-document.addEventListener('change',e=>{
-  if(!e.target.matches('.theme-picker select'))return
-  window.bookTheme.select(e.target.value)
-  document.querySelectorAll('.theme-picker select').forEach(el=>{el.value=window.bookTheme.choice})
-})
+function syncTheme(){
+  const dark=document.documentElement.dataset.theme==='dark'
+  const auto=window.bookTheme.choice==='system'
+  document.querySelectorAll('.theme-picker').forEach(picker=>{
+    const toggle=$('.theme-switch',picker), follow=$('.theme-auto',picker)
+    toggle.setAttribute('aria-checked',dark)
+    toggle.title=dark?'切换到浅色':'切换到暗色'
+    follow.setAttribute('aria-pressed',auto)
+    follow.title=auto?'已跟随系统，点击固定当前外观':'跟随系统切换明暗'
+  })
+}
+document.addEventListener('bookthemechange',syncTheme)
 function topbar(page){
   const active=current?.ch.topic||page
   const shortcut=/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'
@@ -8826,6 +8880,7 @@ function topbar(page){
       ${themePicker()}
       <button class="menu" data-do="menu" aria-label="菜单">${icon('menu',23)}</button>
     </div>`
+  syncTheme()
 }
 const foot=()=>`<footer><span>小百科 <b>✳</b> 设计 · 智能体 · Insight</span><button data-do="up">回到顶部 ${icon('up',16)}</button></footer>`
 function cards(group){
@@ -9017,6 +9072,7 @@ panel.addEventListener('close',()=>{if(!panel.open)stopSearch?.()})
 function modal(title,body){
   stopSearch?.()
   panel.innerHTML=`<div class="dialog-head"><h2 id="panel-title">${title}</h2>${themePicker()}<button aria-label="关闭" data-do="close">${icon('close')}</button></div>${body}`
+  syncTheme()
   panel.showModal()
 }
 function search(){
@@ -9163,6 +9219,8 @@ function updateMeter(){
   $('#meter').style.width=(current?.mount?Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100:0)+'%'
 }
 const actions={
+  theme:()=>window.bookTheme.select(document.documentElement.dataset.theme==='dark'?'light':'dark'),
+  autoTheme:()=>window.bookTheme.select(window.bookTheme.choice==='system'?document.documentElement.dataset.theme:'system'),
   close:()=>panel.close(),search,retry:route,up:()=>window.scrollTo(0,0),
   cover:()=>{
     const box=$('.picture')
