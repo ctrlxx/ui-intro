@@ -27,20 +27,19 @@ function privacyPanel() {
   box.innerHTML = `
     <summary></summary>
     <div>
-      <p>允许后，小百科会用随机编号统计页面访问、按钮点击和回访，帮助我们改进内容。
-        不收集搜索词、笔记或答案。统计数据保存在 Supabase，保留 90 天。可在页末随时关闭，拒绝也能照常阅读。</p>
-      <div><button type="button" value="off">不允许</button><button type="button" value="on">允许统计</button></div>
+      <p>小百科默认统计页面访问、按钮点击和回访。这个浏览器会保存一个随机编号，90 天后更换。
+        统计数据在 Supabase 保留 90 天，不含搜索词、笔记或答案。关闭后仍可正常阅读。</p>
+      <button type="button"></button>
     </div>`
   const style = document.createElement('style')
   style.textContent = `
     #book-privacy{font-size:14px;line-height:1.65;padding:14px 0;color:var(--grey)}
     #book-privacy summary{width:fit-content;margin:auto;cursor:pointer;padding:6px}
-    #book-privacy[open]{border-bottom:1px solid var(--rule);color:var(--ink)}
+    #book-privacy[open]{border-top:1px solid var(--rule);color:var(--ink)}
     #book-privacy[open] summary{font-weight:700;margin:0;padding-left:0}
     #book-privacy>div{display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap}
     #book-privacy p{flex:1 1 480px}
     #book-privacy button{padding:8px 12px;border:1px solid var(--ink);border-radius:10px;min-width:88px;min-height:42px}
-    #book-privacy button+button{margin-left:10px}
     #book-privacy button:hover{color:var(--blue);border-color:currentColor}`
   document.head.append(style)
   return box
@@ -49,31 +48,62 @@ function privacyPanel() {
 export function start(ref) {
   const main = document.querySelector('#content')
   const blocked = () => navigator.globalPrivacyControl || navigator.doNotTrack === '1' || window.doNotTrack === '1'
-  if (!main || document.querySelector('#opening') || blocked() || !crypto.randomUUID) return
+  if (!main || document.querySelector('#opening, #book-privacy') || blocked() || !crypto.randomUUID) return
   const endpoint = 'https://' + ref + '.supabase.co/functions/v1/book-event'
   const box = privacyPanel()
   const summary = box.querySelector('summary')
+  const button = box.querySelector('button')
+  main.after(box)
   let controller = new AbortController()
   let viewed = false
+  let unavailable = false
 
+  // null 表示尚无有效编号。旧版明确关闭的浏览器始终保留 off。
   function choice() {
+    if (unavailable) return 'off'
     try {
       const stored = localStorage.getItem(preference)
-      if (stored === 'off' || !stored) return stored
+      if (stored === 'off' || stored === null) return stored
       const { id, until } = JSON.parse(stored)
-      if (typeof id === 'string' && uuid.test(id) && Number.isSafeInteger(until) && until > Date.now()) return id
-      localStorage.removeItem(preference)
+      if (typeof id !== 'string' || !uuid.test(id) || !Number.isSafeInteger(until)) return 'off'
+      return until > Date.now() ? id : null
     } catch { return 'off' }
-    return null
+  }
+
+  function save(enabled) {
+    try {
+      const value = enabled ? JSON.stringify({ id: crypto.randomUUID(), until: Date.now() + lifetime }) : 'off'
+      localStorage.setItem(preference, value)
+    } catch {
+      unavailable = true
+      controller.abort()
+      box.open = false
+      summary.textContent = '无法保存设置，本页统计已关闭'
+      button.hidden = true
+    }
+  }
+
+  function identify(signal) {
+    if (signal.aborted || blocked() || document.hidden) return 'off'
+    // 首次同时打开多个标签页时，在锁内复查，避免各自生成编号或覆盖关闭设置。
+    if (choice() === null) save(true)
+    return choice()
   }
 
   async function record(action) {
     const page = main.dataset.page
-    if (!page || !action || blocked()) return
-    const visitor = choice()
+    const { signal } = controller
+    if (signal.aborted || !page || !action || blocked() || document.hidden) return
+    let visitor = choice()
+    if (visitor === null) {
+      try {
+        visitor = navigator.locks
+          ? await navigator.locks.request(preference, () => identify(signal))
+          : identify(signal)
+      } catch { return }
+    }
     if (!visitor || visitor === 'off') return
     const body = JSON.stringify({ id: crypto.randomUUID(), visitor, page, action })
-    const { signal } = controller
     // 网络中断或服务端临时错误只重试一次，沿用同一事件编号。统计不阻塞跳转。
     for (let attempt = 0; attempt < 2; attempt++) {
       if (signal.aborted || blocked() || visitor !== choice()) return
@@ -89,39 +119,29 @@ export function start(ref) {
     }
   }
   function view() {
-    if (viewed || document.hidden || !main.dataset.page) return
+    if (viewed || controller.signal.aborted || document.hidden || !main.dataset.page) return
     viewed = true
     record('view')
   }
   function refresh() {
-    controller.abort()
-    controller = new AbortController()
-    const current = choice()
-    summary.textContent = current ? '访问统计 · 已' + (current === 'off' ? '关闭' : '开启') + '，更改选择' : '允许小百科统计访问情况吗？'
-    box.open = !current
-    if (current) main.after(box)
-    else main.before(box)
-    viewed = false
+    if (unavailable) return
+    const off = choice() === 'off' || blocked()
+    summary.textContent = off ? '访问统计已关闭 · 设置' : '访问统计已开启 · 设置'
+    button.value = off ? 'on' : 'off'
+    button.textContent = off ? '开启统计' : '关闭统计'
+    box.open = false
+    if (off) {
+      controller.abort()
+      viewed = false
+      return
+    }
+    if (controller.signal.aborted) controller = new AbortController()
     view()
   }
-  box.addEventListener('click', event => {
-    const button = event.target.closest('button')
-    if (!button || !event.isTrusted) return
-    const existing = choice()
-    if (existing && (existing === 'off') === (button.value === 'off')) {
-      box.open = false
-      summary.focus({ preventScroll: true })
-      return
-    }
-    try {
-      const value = button.value === 'on' ? JSON.stringify({ id: crypto.randomUUID(), until: Date.now() + lifetime }) : 'off'
-      localStorage.setItem(preference, value)
-    } catch {
-      controller.abort()
-      box.open = false
-      summary.textContent = '无法保存选择，访问统计已关闭'
-      return
-    }
+  button.addEventListener('click', event => {
+    if (!event.isTrusted || unavailable) return
+    const enable = button.value === 'on'
+    if (!enable || (choice() === 'off' && !blocked())) save(enable)
     refresh()
     summary.focus({ preventScroll: true })
   })
@@ -132,7 +152,9 @@ export function start(ref) {
     viewed = false
     view()
   }).observe(main, { attributes: true, attributeFilter: ['data-page'] })
-  window.addEventListener('pageshow', e => { if (e.persisted) refresh() })
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) { viewed = false; refresh() }
+  })
   document.addEventListener('visibilitychange', view)
   document.addEventListener('click', event => {
     if (!event.isTrusted || document.hidden || box.contains(event.target)) return
