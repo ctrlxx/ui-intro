@@ -319,7 +319,7 @@
       title:'无障碍，让更多人用得上',
       intro:'阳光照在手机上，小满看不清浅灰色的取书码。和他一起来的爷爷把字放大后，最后两位又被挤出了屏幕。试试给同一张票做两次检查。',
       figure:lab('取书票检查台','#dff0ff',`
-        <div class="ux-sheet">
+        <div class="ux-sheet ux-contrast">
           <div class="ux-row">${icon('library')}<b class="ux-title">总馆一楼 · 自取柜</b></div>
           <div class="ux-ticket" style="font-size:16px">取书码 3628<br>请在周五 17:30 前取书</div>
         </div>

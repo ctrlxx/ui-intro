@@ -72,3 +72,25 @@
 .radio-card .ag-slip div{line-height:1.85}
 .radio-card .ag-keep{margin-top:12px}
 .radio-card p{margin:8px 0;font-size:14px}
+
+/* 卡片、记录单和反馈使用夜间层次，图中标注与黑板沿用原来的笔色。 */
+[data-theme=dark] .ag-lab{background:radial-gradient(#c8dbff24 .9px,transparent 1px) 0 0/14px 14px,var(--wash);color:var(--ink)}
+[data-theme=dark] .ag-board{background:var(--field);border-color:var(--edge);box-shadow:3px 4px var(--shadow)}
+[data-theme=dark] .ag-head small{background:var(--wash);color:var(--tint)}
+[data-theme=dark] :is(.ag-board>p,.ag-bars small,.ag-lab legend,.ag-tag){color:var(--grey)}
+[data-theme=dark] :is(.ag-slip,.ag-bars,.ag-lab button,.ag-path b,.ag-maker textarea,.radio-tests){background:var(--control);border-color:var(--edge)}
+[data-theme=dark] .ag-slip>b{color:var(--marker);background:none}
+[data-theme=dark] .ag-duo .ag-slip+.ag-slip>b{color:#93e7c4;background:none}
+[data-theme=dark] .ag-slip strong{color:var(--blue)}
+[data-theme=dark] .ag-display svg{background:var(--drawing);border-radius:10px;color:#1d2122}
+[data-theme=dark] .ag-bars i{background:var(--field)}
+[data-theme=dark] .ag-bars i i{background:var(--blue)}
+[data-theme=dark] .ag-bars div:nth-child(even) i i{background:var(--success)}
+[data-theme=dark] :is(.ag-path .past,.radio-pass){color:var(--success);background:var(--correct)}
+[data-theme=dark] :is(.ag-path .now,.radio-tests caption,.ag-lab button:enabled:not([aria-pressed],.ag-reset,.ag-keep)){color:var(--inverse);background:var(--marker)}
+[data-theme=dark] .ag-path b{color:var(--ink)}
+[data-theme=dark] .ag-lab button[aria-pressed=true]{color:var(--inverse);background:var(--blue);border-color:var(--blue)}
+[data-theme=dark] .ag-lab button:disabled{background:var(--surface);color:var(--grey);border-color:var(--rule)}
+[data-theme=dark] :is(.ag-slip>div+div,.ag-foot,.radio-tests tbody :is(th,td)){border-color:var(--edge)}
+[data-theme=dark] .radio-fail{background:var(--wrong);color:#ffc2bd}
+:root{--agents-ready:1}

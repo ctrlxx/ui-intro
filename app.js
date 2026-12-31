@@ -19,6 +19,8 @@ const paths = {
   star:'<path d="M12 1v22M1 12h22M4.22 4.22l15.56 15.56m0-15.56L4.22 19.78" stroke-width="3.8" stroke-linecap="butt"/>',
   stack:'<path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
   download:'<path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon:'<path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/><path d="M17 3v6m-3-3h6"/>',
 }
 const icon=(name,size=20)=>`<svg class="ico" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
 const chapters = window.chapters
@@ -92,6 +94,7 @@ document.addEventListener('error',finishArt,true)
 // 网页先用轻量目录。离线版已有完整正文，直接复用同步阅读路径。
 if (!window.addChapter) window.addChapter = ({key,lessons})=>{ window.book[key]=lessons }
 const requests = new Map()
+const styleReady={'labs.css':'--labs-ready','agents.css':'--agents-ready','insight/style.css':'--insight-ready'}
 function loadResource(src){
   if(!requests.has(src)){
     const css=src.endsWith('.css')
@@ -106,7 +109,7 @@ function loadResource(src){
       }
       node.onload=()=>{
         // file: 页面可应用本地样式，却未必有权读取 sheet.cssRules。
-        if(css && !getComputedStyle(document.documentElement).getPropertyValue('--insight-ready'))return node.onerror()
+        if(css && !getComputedStyle(document.documentElement).getPropertyValue(styleReady[src]))return node.onerror()
         if(!css)node.remove()
         resolve()
       }
@@ -131,13 +134,16 @@ async function loadChapter(ch){
     }
   }
   // 旧图版读写正文对象，正文可以并行取回，图版需等正文注册完成。
-  await Promise.all(files.slice(0,-1).map(loadResource))
+  // 实验样式与第一批脚本并行。两者都就绪后才把本章标为可读，失败时可单独重试。
+  const style=ch.topic==='agents'?'agents.css':'labs.css'
+  const first=files.length===1?files:files.slice(0,-1)
+  await Promise.all([style,...first].map(loadResource))
   if(ch.topic==='agents'&&!window.agentLab){
     requests.delete(files[0])
     throw new Error('智能体实验画具未能加载')
   }
   if(ch.topic==='design' && files.length>1)verify(false)
-  await loadResource(files.at(-1))
+  if(files.length>1)await loadResource(files.at(-1))
   verify(true)
   // 共用图版的几章同时就绪。换到同组的另一章也可直接读，不再闪现占位。
   for(const row of group){
@@ -175,6 +181,19 @@ function toast(message){
   clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>el.classList.remove('show'),2100)
 }
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{persist=false}}
+// 模态框打开时，顶部导航不可操作。两处使用同一个原生选择器，不重画正在阅读的内容。
+function themePicker(){
+  const options=[['system','跟随系统'],['light','浅色'],['dark','暗色']]
+  return `<label class="theme-picker">${icon('sun',18)}${icon('moon',18)}
+    <select aria-label="外观模式" autocomplete="off">${options.map(([key,name])=>
+      `<option value="${key}" ${window.bookTheme.choice===key?'selected':''}>${name}</option>`).join('')}</select>
+    ${icon('down',14)}</label>`
+}
+document.addEventListener('change',e=>{
+  if(!e.target.matches('.theme-picker select'))return
+  window.bookTheme.select(e.target.value)
+  document.querySelectorAll('.theme-picker select').forEach(el=>{el.value=window.bookTheme.choice})
+})
 function topbar(page){
   const active=current?.ch.topic||page
   const shortcut=/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'
@@ -183,6 +202,7 @@ function topbar(page){
     <nav aria-label="主导航">${nav('home','首页')}${nav('design','设计')}${nav('agents','智能体')}${nav('insight','Insight')}${nav('chapters','章节目录')}${nav('index','知识索引')}</nav>
     <div class="tools"><button class="search" data-do="search" aria-label="搜索全书 ${shortcut}" aria-keyshortcuts="Control+k Meta+k">${icon('search',19)}<span>搜索全书</span><kbd>${shortcut}</kbd></button>
       <a class="saved" href="#saved" aria-label="我的收藏与笔记" ${active==='saved'?'aria-current="page"':''}>${icon('bookmark',21)}<span>我的收藏</span></a>
+      ${themePicker()}
       <button class="menu" data-do="menu" aria-label="菜单">${icon('menu',23)}</button>
     </div>`
 }
@@ -263,7 +283,7 @@ function sideNav(l){
   return `<div class="toc-head"><a href="#chapters">${icon('left',17)}章节目录</a><small>${state.done.length} / ${classes.length} 已读</small></div>
   <div class="progress"><i style="width:${state.done.length/classes.length*100}%"></i></div>
   ${topics.map(t=>`<a class="toc-topic" href="#${t.id}">${t.title} ${icon('arrow',15)}</a>`+
-  t.chapters.map(ch=>`<details ${ch===l.ch?'open':''}><summary><i style="background:${ch.color}">${pad(ch.n)}</i>${ch.title}${icon('down',16)}</summary>
+  t.chapters.map(ch=>`<details ${ch===l.ch?'open':''}><summary><i style="--tint:${ch.color}">${pad(ch.n)}</i>${ch.title}${icon('down',16)}</summary>
   ${classes.filter(item=>item.ch===ch).map(item=>`<a href="#${item.id}" ${item===l?'aria-current="page"':''}>${state.done.includes(item.id)?icon('check',15):'<em>'+pad(item.j+1)+'</em>'}<span>${item.title}</span></a>`).join('')}</details>`).join('')).join('')}`
 }
 const mark=l=>`${icon('bookmark',19)} ${state.saved.includes(l.id)?'已收藏':'收藏'}`
@@ -375,7 +395,7 @@ let stopSearch
 panel.addEventListener('close',()=>{if(!panel.open)stopSearch?.()})
 function modal(title,body){
   stopSearch?.()
-  panel.innerHTML=`<div class="dialog-head"><h2 id="panel-title">${title}</h2><button aria-label="关闭" data-do="close">${icon('close')}</button></div>${body}`
+  panel.innerHTML=`<div class="dialog-head"><h2 id="panel-title">${title}</h2>${themePicker()}<button aria-label="关闭" data-do="close">${icon('close')}</button></div>${body}`
   panel.showModal()
 }
 function search(){

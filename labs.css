@@ -119,3 +119,43 @@
 }
 @media(max-width:480px){.mini{gap:6px}.mini>span{font-size:13px}}
 
+#demo .sys-board .sys-do:disabled{color:#5b5b57}
+
+/* 夜间只改变实验台、操作区和读数。价签、海报、票面、配色样张仍按题目给出的颜色显示。 */
+[data-theme=dark] #demo>:is(.lab,.ux-lab,.sys-board,.case-board,.prac-board,[class^="ps-"]){
+  background-color:var(--wash);background-image:radial-gradient(#c8dbff24 .9px,transparent 1px);color:var(--copy)
+}
+[data-theme=dark] .lab{--line:1.7px solid var(--edge);--blue-lab:var(--blue)}
+[data-theme=dark] .lv-panel:not(.lv-grid){background:var(--field);box-shadow:3px 4px var(--shadow)}
+[data-theme=dark] .lv-slide input{accent-color:var(--blue)}
+[data-theme=dark] .lv-slide output{background:var(--surface);border-color:var(--edge)}
+[data-theme=dark] .lv-pick button{background:var(--surface)}
+[data-theme=dark] :is(.lv-pick button[aria-pressed=true],.lv-buy){background:var(--blue);color:var(--inverse)}
+[data-theme=dark] :is(.lv-brow p,.lv-msg){color:var(--grey)}
+[data-theme=dark] .lv-msg b{color:var(--success)}
+[data-theme=dark] .lab[data-mode="1"] .lv-ticket div:first-child{color:#ffa374}
+[data-theme=dark] .lab[data-mode="2"] .lv-menu:before,[data-theme=dark] .lab[data-mode="2"] .lv-menu:after{border-color:var(--blue)}
+[data-theme=dark] :is(.lv-rack span,.lab[data-mode="2"] .lv-rack>div,.lv-style,.lv-window,.lv-photo,.lv-cart){color:#20201e;color-scheme:light}
+[data-theme=dark] .lv-print{background:var(--drawing)}
+[data-theme=dark] .mini>span{background:var(--surface);border-color:var(--edge)}
+[data-theme=dark] .mini>span:nth-child(2){background:var(--wash)}
+
+/* 教学简图自带纸张与墨线。保留对比度检查的白底、系统配色方案和照片编辑器。 */
+[data-theme=dark] #demo :is(.ux-stop,.ux-details span,.ux-sheet,.ux-scene div,.sys-sheet:not(.sys-poster),.sys-component,.sys-joint b,.sys-actions label,.sys-timeline span,.case-scene:not(.case-photo),.prac-box,.ps-ticket,.ps-choice-poster,.ps-choice-card,.ps-memory-device,.ps-memory-cabinet,.ps-trip-card){
+  color:#20201e;color-scheme:light;--focus:#2758fa
+}
+[data-theme=dark] #demo :is(.ps-ticket,.ps-choice-poster,.ps-choice-card,.ps-memory-device,.ps-memory-cabinet,.ps-trip-card,.ux-sheet:not(.ux-contrast),.case-scene:not(.case-photo),.sys-sheet:not(.sys-poster),.sys-component,.prac-box){background-color:var(--drawing)}
+[data-theme=dark] #demo :is(.case-head,.sys-hint,.prac-note){color:var(--copy)}
+[data-theme=dark] #demo .prac-submit button:not(.prac-link,.prac-dark){color:var(--copy);background:var(--surface);border-color:var(--edge)}
+[data-theme=dark] #demo .ux-stop::after{background:var(--blue)}
+[data-theme=dark] #demo :is(.ux-scale,.prac-control,.ps-memory-check) input{accent-color:var(--blue)}
+[data-theme=dark] #demo :is(.ux-choice,.ux-precision,.sys-pick,.prac-tools,.ps-choice-modes,.ps-choice-presets,.ps-memory-modes,.ps-trip-tabs) button{
+  background:var(--surface);color:var(--copy);border-color:var(--edge)
+}
+[data-theme=dark] #demo :is(.ux-choice,.sys-pick,.prac-tools,.ps-choice-modes,.ps-choice-presets,.ps-memory-modes,.ps-trip-tabs) button[aria-pressed=true]{
+  background:var(--blue);color:var(--inverse)
+}
+[data-theme=dark] #demo :is(.ux-lab,.sys-board,.case-board,.prac-board,[class^="ps-"]) :focus-visible{
+  outline:3px solid var(--focus);outline-offset:3px;box-shadow:0 0 0 2px var(--field)
+}
+:root{--labs-ready:1}
