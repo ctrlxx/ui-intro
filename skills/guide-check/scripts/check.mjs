@@ -37,6 +37,33 @@ function checkLesson(item,id) {
     URL.canParse(s[1]) && /^https?:\/\//.test(s[1])), '来源需要名称和完整网页地址')
 }
 
+// Insight 与数字章节分别计数，双向链接仍须能在同一本书中找到。
+function checkInsight({insight,insightIndex,terms},routes,names) {
+  const {fields,entries,refs,text:full}=insight
+  const ids=new Set(entries.map(e=>e.id)), labels=new Map()
+  requireThat(ids.size===entries.length && ids.size===insightIndex.length,'Insight 标识重复或目录不完整')
+  for(const [i,e] of entries.entries()){
+    const expect=(ok,msg)=>requireThat(ok,'Insight / '+e.id+' · '+msg)
+    expect(/^[a-z][a-z0-9-]*$/.test(e.id) && fields[e.field]?.name,'无效地址或领域')
+    expect(['zh','en','question','meaning','example','request','note','keys','lab'].every(k=>text(e[k])),'词条内容不完整')
+    expect(!names.has(e.zh) && routes.has(e.lesson),'与原书重名或没有对应课文')
+    expect(text(e.connect) && terms.some(([name,,,id])=>id===e.lesson && e.connect.includes('「'+name+'」')),
+      '互链提示中的术语应来自对应课文')
+    expect(e.aliases.every(text),'空别名')
+    for(const value of [e.zh,e.en,...e.aliases]){
+      const key=value.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g,'')
+      expect(!labels.has(key)||labels.get(key)===e.id,'名称或别名重复 · '+value)
+      labels.set(key,e.id)
+    }
+    expect(e.see.length && new Set(e.see).size===e.see.length &&
+      e.see.every(id=>ids.has(id)&&id!==e.id),'检查对照词链接')
+    expect(e.refs.length && e.refs.every(key=>tuple(refs[key],2) &&
+      URL.canParse(refs[key][1]) && refs[key][1].startsWith('https://')),'缺少来源或链接无效')
+    expect(insightIndex[i][0]===e.id && full['insight/'+e.id]?.includes(e.question),'查词索引不完整')
+  }
+  return Object.entries(fields).map(([key,f])=>f.name+' '+entries.filter(e=>e.field===key).length).join('，')
+}
+
 // 按冷启动路由估算原始字节。首页选一张封面，全书目录用整张拼图，不重复计数。
 const bytes = name => statSync(new URL(name,root)).size
 const size = n => (n/1024).toFixed(1)+' KiB'
@@ -121,11 +148,13 @@ export function inspect(index) {
     uncovered.delete(t[3])
   }
   requireThat(!uncovered.size,'缺少对应术语 · '+[...uncovered].join(', '))
+  const insightReport=checkInsight(book,routes,names)
   const manifest=outline(book)
   const report=checkResources(index,book,manifest)
   const html=bundle(index)
   requireThat(!remote.test(html) && !/<script\s+src=|<link rel="stylesheet"|\bassets\//.test(html),'离线文件仍有未嵌入的项目资源')
-  return {html, manifest, search:searchIndex(book), report, summary:chapters.length+' 章，'+routes.size+' 节，'+names.size+' 个术语'}
+  return {html, manifest, search:searchIndex(book), report, summary:chapters.length+' 章，'+routes.size+' 节，'+names.size+
+    ' 个课内术语 · Insight '+book.insight.entries.length+' 个词（'+insightReport+'）'}
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
