@@ -3,6 +3,7 @@
 window.insightLab=(root,entry,art)=>{
   const {drawing,runner,star,eyes,icon,ink,blue,sun,coral,cream}=art
   const id=entry.id, mint='#a9edd1', lilac='#d9d4ff'
+  const blueText=`var(--ix-label-blue,${blue})`
   const $=sel=>root.querySelector(sel)
   const label=(x,y,text,size=13,fill=ink)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${fill}" font-weight="700" stroke="none" font-size="${size}">${text}</text>`
   const box=(x,y,w,h,fill=cream,r=7)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" rx="${r}" stroke-width="1.6"/>`
@@ -67,7 +68,7 @@ window.insightLab=(root,entry,art)=>{
         ${dot}<path d="M${end} 111v25" stroke-dasharray="3 3"/>
         <path d="M${pressed} 111v13" stroke="${blue}" stroke-width="3"/>
         <circle cx="${pressed}" cy="124" r="6" fill="${blue}"/>
-        ${label(pressed,108,'按跳',13,blue)}
+        ${label(pressed,108,'按跳',13,blueText)}
         ${label(start,153,caption)}${label(end,153,'100 毫秒')}
       `), (early?'输入缓冲':'土狼时间')+' · '+(ms?where+' '+ms+' 毫秒':'在'+caption+'的那一刻')+'按下。'+
         (early?(ok?'按键还有效，落地时用掉这次输入。':'按键只记 100 毫秒，落地时已经失效。'):
@@ -138,7 +139,7 @@ window.insightLab=(root,entry,art)=>{
         <g transform="translate(154 ${y})">${bell}</g>
         ${!near&&pose!==1?star(166,64,.66):''}
         <path d="M${x+33} 49 108 24H61M200 ${y+18} 233 24H276" stroke-width="1.4" fill="none"/>
-        ${label(74,18,'攻击框',14,'#b92d20')}${label(263,18,'受击框',14,'#123bc6')}
+        ${label(74,18,'攻击框',14,'var(--ix-label-red,#b92d20)')}${label(263,18,'受击框',14,'#123bc6')}
         <rect x="${x+18}" y="52" width="43" height="40" stroke="#ce311a" fill="#f240202b"/>
         <rect x="165" y="${y+17}" width="36" height="45" stroke="#2349da" stroke-dasharray="5 2" fill="#2349da22"/>
         ${pose===2?box(220,66,92,27,mint)+label(266,84,'免疫普通拳'):''}
@@ -284,7 +285,7 @@ window.insightLab=(root,entry,art)=>{
             ${box(72,y-13,240,26,cream,6)}
             <path d="M72 ${y}h${ms*.12}" stroke="${i?blue:ink}" stroke-width="4"/>
             ${i?`<circle cx="84" cy="${y}" r="4" fill="${sun}"/>`:''}
-            ${label(190,y-21,ready?'《星图》可以点了':ack?'正在查找《星图》':'页面还没变化',13,ack&&!ready?blue:ink)}`
+            ${label(190,y-21,ready?'《星图》可以点了':ack?'正在查找《星图》':'页面还没变化',13,ack&&!ready?blueText:ink)}`
           }).join('')}
           <path d="M${x} 28v25m0 34v28" stroke="#bc371b" stroke-width="2" stroke-dasharray="3 4"/>
           ${label(72,136,'按下')}${label(192,136,'1 秒')}${label(312,136,'2 秒')}`),

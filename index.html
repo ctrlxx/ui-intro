@@ -3,7 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#faf9f4">
+  <style>
+    :root{color-scheme:light;--paper:#faf9f4;--ink:#191a1b;--blue:#2c52ef;--marker:#ffdb39;background:var(--paper);color:var(--ink)}
+    :root[data-theme=dark]{color-scheme:dark;--paper:#151a24;--ink:#f6f3e9;--blue:#9cb9ff;--marker:#ffda54}
+  </style>
+  <!-- 首帧和单文件共用。存储读写失败时仍可在本次阅读中切换。 -->
+  <script>
+    (() => {
+      const root=document.documentElement
+      const meta=document.querySelector('meta[name="theme-color"]')
+      const system=window.matchMedia?.('(prefers-color-scheme: dark)')
+      const key='guide:theme'
+      let choice='system'
+      try{choice=localStorage.getItem(key)}catch{}
+      if(choice!=='dark' && choice!=='light')choice='system'
+      function apply(){
+        root.dataset.theme=choice==='system'?(system?.matches?'dark':'light'):choice
+        meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()
+      }
+      apply()
+      system?.addEventListener?.('change',()=>{if(choice==='system')apply()})
+      window.bookTheme={
+        get choice(){return choice},
+        select(value){
+          choice=value
+          apply()
+          try{localStorage.setItem(key,value)}catch{}
+        }
+      }
+    })()
+  </script>
   <title>小百科 · 设计、智能体与 Insight</title>
   <meta name="description" content="和小满一起读设计小百科、智能体小百科，在 Insight 查中英文术语。用插图、动手实验、随堂小测和生活练习解答身边的问题。">
   <link rel="icon" href="assets/book.svg" type="image/svg+xml">
@@ -13,8 +44,8 @@
     body:has(#opening) :is(.top,.skip){display:none}
     #opening{box-sizing:border-box;display:grid;justify-items:center;align-content:center;min-height:88vh;min-height:88svh;padding:20px;color:var(--ink,#191a1b);font:700 19px/1.6 system-ui,sans-serif;text-align:center}
     #opening p{margin:12px 0 4px}
-    #opening b{background:linear-gradient(transparent 68%,#ffdb39 68%);font-weight:850}
-    #opening button{border:0;background:none;color:#2449d6;font:500 14px/1.5 system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:12px}
+    #opening b{border-bottom:3px solid var(--marker);font-weight:850}
+    #opening button{border:0;background:none;color:var(--blue);font:500 14px/1.5 system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:12px}
     .flip{display:block;flex:none;width:var(--book-size,32px);height:auto;pointer-events:none}
     #opening .flip{--book-size:clamp(140px,32vw,180px)}
     .flip-page{transform-origin:72px 46px;transform:scaleX(.72) skewY(-20deg)}
@@ -74,6 +105,8 @@
         }else{
           if(target.matches?.('link[rel="stylesheet"]'))ready.add(target)
           if(document.readyState==='loading' || ready.size!==document.querySelectorAll('link[rel="stylesheet"]').length)return
+          // 空样式表也会触发 load，此时继续显示首屏的重试入口。
+          if(!getComputedStyle(document.documentElement).getPropertyValue('--book-ready'))openingFailed()
         }
         document.removeEventListener('load',check,true)
         document.removeEventListener('error',check,true)
@@ -130,10 +163,10 @@
   <div id="notice" role="status"></div>
   <!-- 放在开场画面之后，样式下载期间也能绘制首帧。后面的普通脚本仍等样式就绪。 -->
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="labs.css">
-  <link rel="stylesheet" href="agents.css">
   <script>window.book = {}</script>
   <template id="book-sources">
+    <link rel="stylesheet" href="labs.css">
+    <link rel="stylesheet" href="agents.css">
     <link rel="stylesheet" href="insight/style.css">
     <script src="insight/terms.js"></script>
     <script src="insight/labs.js"></script>

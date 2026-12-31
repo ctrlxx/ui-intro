@@ -54,8 +54,8 @@ async function verify(width,reduce){
   const ready=id=>page.waitForFunction(id=>document.querySelector('.reader [aria-current]')?.hash==='#'+id &&
     document.querySelector('#demo') && !document.querySelector('.lesson-wait'),id)
 
-  const broken=pause(gates,'labs.css',true)
-  const requested=page.waitForRequest(online+'labs.css')
+  const broken=pause(gates,'style.css',true)
+  const requested=page.waitForRequest(online+'style.css')
   await go('15-4')
   await requested
   broken()
