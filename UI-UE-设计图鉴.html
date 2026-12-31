@@ -8883,6 +8883,7 @@ function search(){
 let navigation=0
 async function route(){
   const visit=++navigation
+  delete main.dataset.page
   if(panel.open)panel.close()
   if(typeof unmount==='function')unmount()
   unmount=null
@@ -8940,6 +8941,13 @@ async function route(){
   else if(page==='chapters'||topicFor(page))catalog(topicFor(page))
   else home()
   updateMeter()
+  // 只标记已经成功显示的页面。排除搜索参数、无效词条和未加载完成的小节。
+  if(insight){
+    const path=page.split('?',1)[0]
+    if(path==='insight'||insightIndex.some(([id])=>path==='insight/'+id))main.dataset.page=path
+  }else if(current)main.dataset.page=current.id
+  else if(page==='notes'||page==='saved')main.dataset.page='library'
+  else main.dataset.page=topicFor(page)?.id||(['chapters','index'].includes(page)?page:'home')
 }
 function updateMeter(){
   $('#meter').style.width=(current?.mount?Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100:0)+'%'

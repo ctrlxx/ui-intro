@@ -1,0 +1,96 @@
+const origin = 'https://ui.czk.ai'
+const cors = {
+  'Access-Control-Allow-Origin': origin,
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '3600',
+  'Cache-Control': 'no-store',
+  'Vary': 'Origin'
+}
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+const actions = new Set([
+  'view','nav_home','nav_design','nav_agents','nav_insight','nav_chapters','nav_index','nav_library',
+  'start','random','lesson','previous','finish','bookmark','quiz','experiment','sources',
+  'search','search_result','filter','term','insight_entry','copy','toc','menu','switch_view'
+])
+const pages = new Set(['home','design','agents','chapters','index','library','insight'])
+// 只接受已出版词条。不能用用户提交的任意英文短语、URL 或搜索词充当词条。
+const entries = `
+  coyote-time input-buffering variable-jump-height hitstop impact-frame hitstun hitbox hurtbox
+  invincibility-frames startup-frames active-frames recovery-frames
+  perceived-latency optimistic-ui graceful-degradation progressive-enhancement response-time
+  pessimistic-update skeleton-screen layout-shift empty-state visibility-of-system-status
+  error-prevention error-recovery progressive-disclosure information-scent information-foraging-theory
+  signifier breadcrumbs faceted-navigation tabs accordion modal-dialog focus-order autocomplete
+  inline-validation liveness safety deadlock-freedom deadlock livelock starvation fairness
+  linearizability sequential-consistency race-condition vacuously-true existential-quantification
+`
+for (const id of entries.trim().split(/\s+/)) pages.add('insight/' + id)
+
+export function validEvent(data) {
+  return data !== null && typeof data === 'object' && Object.keys(data).length === 4 &&
+    typeof data.id === 'string' && uuid.test(data.id) &&
+    typeof data.visitor === 'string' && uuid.test(data.visitor) &&
+    typeof data.page === 'string' && (pages.has(data.page) || /^([1-9]|1[0-5])-[1-6]$/.test(data.page)) &&
+    actions.has(data.action)
+}
+
+const maxBytes = 512
+async function readEvent(req) {
+  if (!req.body) return null
+  let bytes = 0, text = ''
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  for await (const chunk of req.body) {
+    bytes += chunk.length
+    if (bytes > maxBytes) throw new RangeError()
+    text += decoder.decode(chunk, { stream: true })
+  }
+  return JSON.parse(text + decoder.decode())
+}
+
+const encoder = new TextEncoder()
+async function pseudonym(pepper, visitor) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(pepper),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const digest = await crypto.subtle.sign('HMAC', key, encoder.encode('book:v1:' + visitor))
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('')
+}
+
+export function createHandler({ url, secret, pepper }, send = fetch) {
+  return async function handle(req) {
+    if (req.headers.get('origin') !== origin) return new Response(null, { status: 403 })
+    const reply = status => new Response(null, { status, headers: cors })
+    if (req.method === 'OPTIONS') return reply(204)
+    if (req.method !== 'POST') return reply(405)
+    if (req.headers.get('sec-gpc') === '1' || req.headers.get('dnt') === '1') return reply(204)
+    if (!url || !secret || !/^[a-f0-9]{64}$/.test(pepper)) return reply(503)
+    if (new URL(req.url).search) return reply(400)
+    if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reply(415)
+    if (Number(req.headers.get('content-length')) > maxBytes) return reply(413)
+    let data
+    try {
+      data = await readEvent(req)
+    } catch (error) {
+      return reply(error instanceof RangeError ? 413 : 400)
+    }
+    if (!validEvent(data)) return reply(400)
+
+    try {
+      // 不转发浏览器的请求头、凭据、地址或附加字段。只调用固定的写入函数。
+      const headers = { apikey: secret, 'Content-Type': 'application/json' }
+      if (secret.startsWith('eyJ')) headers.Authorization = 'Bearer ' + secret
+      const response = await send(url + '/rest/v1/rpc/record_book_event', {
+        method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(5000),
+        body: JSON.stringify({
+          p_id: data.id, p_visitor: await pseudonym(pepper, data.visitor),
+          p_page: data.page, p_action: data.action
+        })
+      })
+      if (!response.ok) return reply(503)
+      const accepted = await response.json()
+      return reply(accepted === true ? 204 : accepted === false ? 429 : 503)
+    } catch {
+      return reply(503)
+    }
+  }
+}

@@ -1,0 +1,11 @@
+project_id = "ui-intro"
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[functions.book-event]
+# 公开网站没有登录。只有这个只写入口允许匿名请求，数据库不对访客开放。
+verify_jwt = false
