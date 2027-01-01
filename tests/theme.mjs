@@ -180,6 +180,33 @@ async function motion(offline){
   console.log((offline?'断网单文件':'网页')+' · 轻触、日月位置、途中反向、减少动态效果与跟随系统记忆通过')
 }
 
+async function animationIsolation(offline){
+  const {page:p,go,close}=await open(1280,offline)
+  await go('home')
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  await p.waitForTimeout(1300)
+  const {outside,total}=await p.evaluate(async()=>{
+    document.querySelector('#bar .theme-switch').click()
+    await new Promise(resolve=>setTimeout(resolve,160))
+    const animations=document.getAnimations()
+    return {
+      total:animations.length,
+      outside:animations.filter(animation=>{
+        const target=animation.effect?.target
+        return target instanceof Element && !target.closest('.theme-picker')
+      }).map(animation=>{
+        const target=animation.effect.target
+        return (target.id?'#'+target.id:target.tagName.toLowerCase()+'.'+[...target.classList].join('.'))+
+          ' · '+animation.transitionProperty
+      })
+    }
+  })
+  assert(total>0,'主题切换应保留开关内动画')
+  assert.deepEqual(outside,[],'主题切换不应带动开关之外的过渡')
+  await close()
+  console.log((offline?'断网单文件':'网页')+' · 主题切换只保留开关内动效通过')
+}
+
 async function reading(width,offline){
   const {page:p,go,close}=await open(width,offline)
   const {toggle,follow}=controls(p)
@@ -319,6 +346,7 @@ async function noStorage(offline){
 try{
   await loading()
   for(const offline of [false,true]){
+    await animationIsolation(offline)
     await motion(offline)
     for(const width of [1280,320])await reading(width,offline)
     await noStorage(offline)
