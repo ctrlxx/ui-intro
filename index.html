@@ -17,11 +17,18 @@
       const system=window.matchMedia?.('(prefers-color-scheme: dark)')
       const key='guide:theme'
       let choice='system'
+      let applied=false
       try{choice=localStorage.getItem(key)}catch{}
       if(choice!=='dark' && choice!=='light')choice='system'
       function apply(){
+        if(applied){
+          root.classList.add('theme-switching')
+          requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('theme-switching')))
+        }
         root.dataset.theme=choice==='system'?(system?.matches?'dark':'light'):choice
         meta.content=getComputedStyle(root).getPropertyValue('--paper').trim()
+        document.dispatchEvent(new Event('bookthemechange'))
+        applied=true
       }
       apply()
       system?.addEventListener?.('change',()=>{if(choice==='system')apply()})

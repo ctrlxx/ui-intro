@@ -19,8 +19,6 @@ const paths = {
   star:'<path d="M12 1v22M1 12h22M4.22 4.22l15.56 15.56m0-15.56L4.22 19.78" stroke-width="3.8" stroke-linecap="butt"/>',
   stack:'<path d="M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
   download:'<path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/>',
-  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
-  moon:'<path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/><path d="M17 3v6m-3-3h6"/>',
 }
 const icon=(name,size=20)=>`<svg class="ico" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
 const chapters = window.chapters
@@ -181,19 +179,43 @@ function toast(message){
   clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>el.classList.remove('show'),2100)
 }
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{persist=false}}
-// 模态框打开时，顶部导航不可操作。两处使用同一个原生选择器，不重画正在阅读的内容。
+// 弹窗打开时页顶不可操作。两处共用同一幅小图，切换时只更新按钮状态。
 function themePicker(){
-  const options=[['system','跟随系统'],['light','浅色'],['dark','暗色']]
-  return `<label class="theme-picker">${icon('sun',18)}${icon('moon',18)}
-    <select aria-label="外观模式" autocomplete="off">${options.map(([key,name])=>
-      `<option value="${key}" ${window.bookTheme.choice===key?'selected':''}>${name}</option>`).join('')}</select>
-    ${icon('down',14)}</label>`
+  return `<div class="theme-picker">
+    <button type="button" class="theme-switch" data-do="theme" role="switch" aria-label="暗色模式">
+      <span class="theme-sky" aria-hidden="true">
+        <svg viewBox="0 0 100 40" fill="#fff">
+          <g class="theme-stars">
+            <path d="M21 8q.6 6 6 7-5.4.8-6 7-.8-6.2-6-7 5.2-1 6-7Zm22 10q.5 4 4.5 5-4 .6-4.5 5-.6-4.4-4.5-5 4-1 4.5-5Z"/>
+            <path fill="#ffe28a" d="m32 25 1.2 3 3 1-3 1-1.2 3-1-3-3-1 3-1Z"/>
+            <circle cx="10" cy="21" r="1.3"/><circle cx="19" cy="29" r="1"/><circle cx="33" cy="11" r="1.4"/>
+            <circle cx="51" cy="9" r="1"/><circle cx="56" cy="29" r="1.2"/>
+          </g>
+          <path class="theme-far" fill="#c2e4ff" d="M14 42a12 12 0 0 1 17-12 13 13 0 0 1 17-8 12 12 0 0 1 19-7 13 13 0 0 1 17-8Q94-3 104 4v38Z"/>
+          <path class="theme-near" d="M23 42a15 15 0 0 1 19-10 13 13 0 0 1 19-5 11 11 0 0 1 16-6 15 15 0 0 1 26-5v26Z"/>
+        </svg>
+        <span class="theme-orb">
+          <svg class="theme-moon" viewBox="0 0 30 30" fill="#9daac7">
+            <circle cx="10" cy="18.5" r="4.5"/><circle cx="16" cy="8" r="3"/><circle cx="22" cy="18" r="2.5"/>
+          </svg>
+        </span>
+      </span>
+    </button>
+    <button type="button" class="theme-auto" data-do="autoTheme" aria-label="自动跟随系统"><span>跟随系统</span></button>
+  </div>`
 }
-document.addEventListener('change',e=>{
-  if(!e.target.matches('.theme-picker select'))return
-  window.bookTheme.select(e.target.value)
-  document.querySelectorAll('.theme-picker select').forEach(el=>{el.value=window.bookTheme.choice})
-})
+function syncTheme(){
+  const dark=document.documentElement.dataset.theme==='dark'
+  const auto=window.bookTheme.choice==='system'
+  document.querySelectorAll('.theme-picker').forEach(picker=>{
+    const toggle=$('.theme-switch',picker), follow=$('.theme-auto',picker)
+    toggle.setAttribute('aria-checked',dark)
+    toggle.title=dark?'切换到浅色':'切换到暗色'
+    follow.setAttribute('aria-pressed',auto)
+    follow.title=auto?'已跟随系统，点击固定当前外观':'跟随系统切换明暗'
+  })
+}
+document.addEventListener('bookthemechange',syncTheme)
 function topbar(page){
   const active=current?.ch.topic||page
   const shortcut=/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'
@@ -205,6 +227,7 @@ function topbar(page){
       ${themePicker()}
       <button class="menu" data-do="menu" aria-label="菜单">${icon('menu',23)}</button>
     </div>`
+  syncTheme()
 }
 const foot=()=>`<footer><span>小百科 <b>✳</b> 设计 · 智能体 · Insight</span><button data-do="up">回到顶部 ${icon('up',16)}</button></footer>`
 function cards(group){
@@ -396,6 +419,7 @@ panel.addEventListener('close',()=>{if(!panel.open)stopSearch?.()})
 function modal(title,body){
   stopSearch?.()
   panel.innerHTML=`<div class="dialog-head"><h2 id="panel-title">${title}</h2>${themePicker()}<button aria-label="关闭" data-do="close">${icon('close')}</button></div>${body}`
+  syncTheme()
   panel.showModal()
 }
 function search(){
@@ -542,6 +566,8 @@ function updateMeter(){
   $('#meter').style.width=(current?.mount?Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100:0)+'%'
 }
 const actions={
+  theme:()=>window.bookTheme.select(document.documentElement.dataset.theme==='dark'?'light':'dark'),
+  autoTheme:()=>window.bookTheme.select(window.bookTheme.choice==='system'?document.documentElement.dataset.theme:'system'),
   close:()=>panel.close(),search,retry:route,up:()=>window.scrollTo(0,0),
   cover:()=>{
     const box=$('.picture')

@@ -9,7 +9,14 @@ const web='http://book.test/ui-intro/'
 const file=new URL(output,root).href
 const browser=await chromium.launch({channel:'chrome'})
 const themeKey='guide:theme'
-const picker='.theme-picker select'
+
+function controls(page,scope='#bar'){
+  const root=page.locator(scope)
+  return {
+    toggle:root.getByRole('switch',{name:'暗色模式'}),
+    follow:root.getByRole('button',{name:/跟随系统/})
+  }
+}
 
 async function open(width,offline=false){
   const mobile=width<=420
@@ -63,7 +70,15 @@ async function theme(page,expected,choice){
   assert.equal(info[5],true,'页面不应横向滚动')
   const rgb=info[1].match(/\d+/g).map(Number)
   assert(rgb.every(n=>expected==='dark'?n<64:n>225),info[1])
-  if(choice)assert.equal(await page.inputValue('#bar '+picker),choice)
+  if(choice){
+    assert.equal(await page.evaluate(()=>window.bookTheme.choice),choice)
+    // 模态框使页顶不可聚焦，但背景和弹窗中的开关都应立即更新。
+    const buttons=await page.locator('#bar,dialog[open]').evaluateAll(roots=>roots.map(root=>[
+      root.querySelector('.theme-picker [role=switch]')?.getAttribute('aria-checked'),
+      root.querySelector('.theme-picker [aria-pressed]')?.getAttribute('aria-pressed')
+    ]))
+    for(const pair of buttons)assert.deepEqual(pair,[String(expected==='dark'),String(choice==='system')])
+  }
 }
 
 async function loading(){
@@ -84,8 +99,10 @@ async function loading(){
   await p.locator('#opening button').press('Enter')
   await p.waitForSelector('.volume')
   // 浅色系统里手选暗色，刷新时首帧也应直接使用已保存的偏好。
-  await p.selectOption('#bar '+picker,'dark')
   await p.emulateMedia({colorScheme:'light'})
+  await theme(p,'light','system')
+  await controls(p).toggle.tap()
+  await theme(p,'dark','dark')
   const resume=hold('style.css')
   await p.reload({waitUntil:'commit'})
   await p.waitForSelector('#opening')
@@ -94,7 +111,7 @@ async function loading(){
   await p.waitForSelector('.volume')
   await theme(p,'dark','dark')
   await p.emulateMedia({colorScheme:'dark'})
-  await p.selectOption('#bar '+picker,'system')
+  await controls(p).follow.tap()
   await go('chapters')
   assert(!requests.some(f=>/^(agents|labs)\.css$/.test(f)))
   for(const [path,hash,result] of [['agents.css','14-6','empty'],['labs.css','2-3','fail']]){
@@ -114,15 +131,91 @@ async function loading(){
   console.log('暗色开场、减少动态效果、骨架、样式失败与重试通过')
 }
 
+async function motion(offline){
+  const {page:p,go,close}=await open(390,offline)
+  const {toggle,follow}=controls(p)
+  const orb=toggle.locator('.theme-orb')
+  const idle=()=>toggle.evaluate(el=>el.getAnimations({subtree:true}).length===0)
+  const settle=()=>p.waitForFunction(()=>!document.querySelector('#bar [role=switch]').getAnimations({subtree:true}).length)
+  await go('home')
+  const sky=await toggle.locator('.theme-sky').boundingBox()
+  const moon=await orb.boundingBox()
+  await toggle.tap()
+  await theme(p,'light','light')
+  assert(await idle(),'减少动态效果时应直接到达终点')
+  const sun=await orb.boundingBox()
+  assert(sun.x>=sky.x && sun.x+sun.width<sky.x+sky.width/2)
+  assert(moon.x>sky.x+sky.width/2 && moon.x+moon.width<=sky.x+sky.width)
+
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  // 直接取过渡的中间帧，避免依赖机器帧率。在同一帧反向，检查起点没有跳到终点。
+  const {mid,reverse,stars}=await toggle.evaluate(el=>{
+    const x=()=>el.querySelector('.theme-orb').getBoundingClientRect().x
+    el.click()
+    for(const a of el.getAnimations({subtree:true}))a.currentTime=210
+    const mid=x(), stars=Number(getComputedStyle(el.querySelector('.theme-stars')).opacity)
+    el.click()
+    return {mid,reverse:x(),stars}
+  })
+  assert(mid>sun.x && mid<moon.x && stars>0 && stars<1)
+  assert(Math.abs(mid-reverse)<1,'反向应从当前位置开始')
+  await theme(p,'light','light')
+  await settle()
+  assert.deepEqual(await orb.boundingBox(),sun)
+  await toggle.tap()
+  await theme(p,'dark','dark')
+  await settle()
+  assert.deepEqual(await orb.boundingBox(),moon)
+  assert.deepEqual(await toggle.locator('.theme-sky').boundingBox(),sky)
+
+  await follow.tap()
+  assert.equal(await p.evaluate(key=>localStorage.getItem(key),themeKey),'system')
+  await p.reload()
+  await theme(p,'dark','system')
+  assert(await idle(),'刷新时不应从浅色滑到暗色')
+  await follow.tap()
+  await p.emulateMedia({colorScheme:'light'})
+  await theme(p,'dark','dark')
+  await close()
+  console.log((offline?'断网单文件':'网页')+' · 轻触、日月位置、途中反向、减少动态效果与跟随系统记忆通过')
+}
+
+async function animationIsolation(offline){
+  const {page:p,go,close}=await open(1280,offline)
+  await go('home')
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  await p.waitForTimeout(1300)
+  const {outside,total}=await p.evaluate(async()=>{
+    document.querySelector('#bar .theme-switch').click()
+    await new Promise(resolve=>setTimeout(resolve,160))
+    const animations=document.getAnimations()
+    return {
+      total:animations.length,
+      outside:animations.filter(animation=>{
+        const target=animation.effect?.target
+        return target instanceof Element && !target.closest('.theme-picker')
+      }).map(animation=>{
+        const target=animation.effect.target
+        return (target.id?'#'+target.id:target.tagName.toLowerCase()+'.'+[...target.classList].join('.'))+
+          ' · '+animation.transitionProperty
+      })
+    }
+  })
+  assert(total>0,'主题切换应保留开关内动画')
+  assert.deepEqual(outside,[],'主题切换不应带动开关之外的过渡')
+  await close()
+  console.log((offline?'断网单文件':'网页')+' · 主题切换只保留开关内动效通过')
+}
+
 async function reading(width,offline){
   const {page:p,go,close}=await open(width,offline)
-  const top=p.locator('#bar').getByRole('combobox',{name:'外观模式'})
-  const choose=value=>top.selectOption(value)
+  const {toggle,follow}=controls(p)
+  const dialog=controls(p,'#panel')
   const state=()=>p.evaluate(()=>localStorage.getItem('guide:v1'))
   const system=colorScheme=>p.emulateMedia({colorScheme})
   await go('home')
   await theme(p,'dark','system')
-  assert.deepEqual(await top.locator('option').allTextContents(),['跟随系统','浅色','暗色'])
+  assert.equal(await p.locator('.theme-picker select').count(),0)
   assert.equal(await p.evaluate(key=>localStorage.getItem(key),themeKey),null)
   await system('light')
   await theme(p,'light','system')
@@ -130,15 +223,16 @@ async function reading(width,offline){
   await theme(p,'dark','system')
   await p.locator('.saved').focus()
   await p.keyboard.press('Tab')
-  assert(await top.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')&&getComputedStyle(el).outlineStyle!=='none'))
-  // 原生下拉框支持按首字选择，不依赖操作系统弹出的菜单。
-  const session=await p.context().newCDPSession(p)
-  await session.send('Input.dispatchKeyEvent',{type:'char',key:'浅',text:'浅'})
+  const focused=button=>button.evaluate(el=>el===document.activeElement&&el.matches(':focus-visible')&&getComputedStyle(el).outlineStyle!=='none')
+  assert(await focused(toggle))
+  await p.keyboard.press('Space')
   await theme(p,'light','light')
-  assert(await top.evaluate(el=>el===document.activeElement))
+  assert(await focused(toggle))
+  await p.keyboard.press('Tab')
+  assert(await focused(follow))
   await p.reload()
   await theme(p,'light','light')
-  await choose('dark')
+  await toggle.press('Enter')
   await system('light')
   await theme(p,'dark','dark')
   await go('14-6')
@@ -154,7 +248,11 @@ async function reading(width,offline){
   const before=await state(), y=await p.evaluate(()=>scrollY)
   assert(y>0)
   const original=await draft.elementHandle()
-  await choose('light')
+  // locator.click() 会在按下前滚动页面来对齐吸顶元素。直接点当前视口里的开关。
+  const box=await toggle.boundingBox()
+  const center=[box.x+box.width/2,box.y+box.height/2]
+  if(width<=420)await p.touchscreen.tap(...center)
+  else await p.mouse.click(...center)
   await theme(p,'light','light')
   assert.equal(await p.evaluate(()=>scrollY),y)
   assert(await original.evaluate(el=>el.isConnected&&el.value==='我的未提交草稿'))
@@ -166,16 +264,33 @@ async function reading(width,offline){
   await p.fill('#filter','跳跃太难')
   const hit=p.locator('.result[href="#insight/coyote-time"]')
   await hit.waitFor()
-  await p.selectOption('#panel '+picker,'dark')
+  await dialog.toggle.click()
+  await theme(p,'dark','dark')
+  await dialog.follow.press('Enter')
+  await theme(p,'light','system')
+  await system('dark')
+  await theme(p,'dark','system')
+  await system('light')
+  await theme(p,'light','system')
+  await dialog.toggle.click()
   assert.equal(await p.inputValue('#filter'),'跳跃太难')
   assert(await hit.isVisible())
   await p.keyboard.press('Escape')
   await theme(p,'dark','dark')
+  await p.click('.saved')
+  await p.waitForSelector('.shelf-item [href="#14-6"]')
+  await toggle.click()
+  await theme(p,'light','light')
+  await p.click('.filters a[href="#notes"]')
+  await p.waitForSelector('.shelf-item p')
+  await toggle.click()
+  assert.equal(await p.innerText('.shelf-item p'),'笔记 <保留原文>')
   assert.equal(await state(),before)
   await go('insight')
   await p.fill('#ix-query','土狼时间')
+  await p.waitForURL(url=>url.hash==='#insight?q='+encodeURIComponent('土狼时间'))
   const url=p.url()
-  await choose('system')
+  await follow.press('Enter')
   await theme(p,'light','system')
   assert.equal(p.url(),url)
   assert.equal(await p.inputValue('#ix-query'),'土狼时间')
@@ -189,7 +304,8 @@ async function reading(width,offline){
   assert.equal(await state(),before)
   if(width<=420){
     await p.click('.menu')
-    await p.selectOption('#panel '+picker,'light')
+    await dialog.toggle.tap()
+    await theme(p,'light','light')
     await p.click('.menu-links [href="#design"]')
     await p.waitForSelector('.topic-intro')
     await theme(p,'light','light')
@@ -202,7 +318,7 @@ async function reading(width,offline){
       return [s.color,s.backgroundColor]
     }))
     const old=await colors()
-    await choose(await top.inputValue()==='light'?'dark':'light')
+    await toggle.click()
     assert.deepEqual(await colors(),old,id+' · 教学示例配色不随页面改变')
   }
   await close()
@@ -214,14 +330,14 @@ async function noStorage(offline){
   await p.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('禁用','SecurityError')}}))
   await go('1-1')
   await theme(p,'dark','system')
-  await p.selectOption(picker,'light')
+  await controls(p).toggle.tap()
   await p.fill('#note','仅暂存')
   assert.match(await p.innerText('#hint'),/暂存/)
   await go('index')
   await theme(p,'light','light')
   await go('1-1')
   assert.equal(await p.inputValue('#note'),'仅暂存')
-  await p.selectOption(picker,'system')
+  await controls(p).follow.tap()
   await theme(p,'dark','system')
   await close()
   console.log((offline?'断网单文件':'网页')+' · 禁用存储后切换、翻页与暂存通过')
@@ -230,6 +346,8 @@ async function noStorage(offline){
 try{
   await loading()
   for(const offline of [false,true]){
+    await animationIsolation(offline)
+    await motion(offline)
     for(const width of [1280,320])await reading(width,offline)
     await noStorage(offline)
   }
