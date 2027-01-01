@@ -14,8 +14,8 @@ function readingOrder(article){
       text+=node.data
     }
     // 一句话可能跨过粗体、代码或链接。用 Range 标出同一句，避免重建段落。
-    function point(offset){
-      const {node,start}=nodes.findLast(n=>n.start<=offset)
+    function point(offset,end=false){
+      const {node,start}=nodes.findLast(n=>end?n.start<offset:n.start<=offset)
       return [node,offset-start]
     }
     for(const match of text.matchAll(/[^。！？；…\n]+[。！？；…]*[”’」』）]?/gu)){
@@ -32,7 +32,7 @@ function readingOrder(article){
         if(phrase.trim()){
           const range=document.createRange()
           range.setStart(...point(match.index+from))
-          range.setEnd(...point(match.index+to-1).map((x,i)=>i?x+1:x))
+          range.setEnd(...point(match.index+to,true))
           cues.push({block,el,range,text:phrase})
         }
         from=to
@@ -48,7 +48,10 @@ function readingOrder(article){
         if(block.matches('.plate')){
           for(const part of block.querySelectorAll(':scope > h3,:scope > figcaption'))addText(block,part)
         }else if(block.querySelector(':scope > p')){
-          for(const part of block.querySelectorAll(':scope > h2,:scope > p'))addText(block,part)
+          for(const part of block.querySelectorAll(':scope > h2,:scope > p')){
+            // 标题跟第一段一起跳。词条里的「留意一下」等后续段落仍可单独定位。
+            addText(part.matches('p + p')?part:block,part)
+          }
         }
       }
     }
@@ -60,19 +63,20 @@ function readingOrder(article){
 function narrate(text,offset,rate,muted,done,failed){
   const first=Math.floor(offset)
   const interval=Math.max(205,850/text.length)/rate
-  let since=null,position=offset,utterance,timer,live=true
+  let since=null,position=offset,limit=text.length,utterance,timer,live=true
   function cursor(){
     const elapsed=since===null?0:performance.now()-since
-    return Math.min(text.length-.01,position+elapsed/interval)
+    return Math.min(text.length-.01,limit,position+elapsed/interval)
   }
   function stop(){
+    const at=cursor()
     if(live){
       live=false
       clearTimeout(timer)
       // cancel 有可能同步触发旧的 error，也可能在下一句话的 start 之后才回调。
-      if(utterance)window.speechSynthesis.cancel()
+      if(utterance)try{window.speechSynthesis.cancel()}catch{}
     }
-    return cursor()
+    return at
   }
   function finish(){
     if(!live)return
@@ -83,7 +87,7 @@ function narrate(text,offset,rate,muted,done,failed){
   function fail(reason){
     if(live)failed(reason,stop())
   }
-  if(muted){
+  if(muted||!/[\p{L}\p{N}]/u.test(text.slice(first))){
     since=performance.now()
     timer=setTimeout(finish,(text.length-offset)*interval)
   }else{
@@ -93,12 +97,9 @@ function narrate(text,offset,rate,muted,done,failed){
       const voices=synth.getVoices()
       const chinese=voices.filter(v=>/^(zh|cmn)(-|_|$)/i.test(v.lang))
       const voice=chinese.find(v=>v.localService&&/CN|Hans/i.test(v.lang))||
-        chinese.find(v=>/CN|Hans/i.test(v.lang))||chinese.find(v=>v.localService)||chinese[0]
+        chinese.find(v=>v.localService)||chinese.find(v=>/CN|Hans/i.test(v.lang))||chinese[0]
       // 有的浏览器第一次查询尚未列出语音，此时允许系统按 lang 选择。
-      if(voices.length&&!voice){
-        timer=setTimeout(()=>fail('无中文语音'),0)
-        return stop
-      }
+      if(voices.length&&!voice){fail('无中文语音');return stop}
       utterance=new SpeechSynthesisUtterance(text.slice(first))
       if(voice)utterance.voice=voice
       utterance.lang=voice?.lang||'zh-CN'
@@ -111,16 +112,16 @@ function narrate(text,offset,rate,muted,done,failed){
       }
       utterance.onboundary=e=>{
         if(!live||!Number.isInteger(e.charIndex))return
-        position=Math.max(offset,first+e.charIndex)
+        // 英文缩写等常比同样字数的中文念得慢。有词长时，估算不越过当前词。
+        position=Math.max(position,first+e.charIndex)
+        limit=e.charLength>0?Math.max(position,first+e.charIndex+e.charLength):text.length
         since=performance.now()
       }
       utterance.onend=finish
       utterance.onerror=e=>fail(e.error==='not-allowed'?'朗读受限':'语音不可用')
       timer=setTimeout(()=>fail('语音未启动'),3500)
       synth.speak(utterance)
-    }catch{
-      timer=setTimeout(()=>fail('语音不可用'),0)
-    }
+    }catch{fail('语音不可用')}
   }
   return stop
 }
@@ -138,14 +139,13 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   const dock=document.createElement('section')
   dock.className='player'
   dock.setAttribute('aria-label','跟读播放器')
-  const section=dir=>dir<0?'上一节':'下一节'
   function button(action,label,inside,shortcut=''){
     return `<button type="button" data-play="${action}" aria-label="${label}" title="${label}" ${shortcut?'aria-keyshortcuts="'+shortcut+'"':''}>${inside}</button>`
   }
   dock.innerHTML=`<div class="player-top">
     <span class="player-status" role="status"></span>
-    ${button('back',section(-1),icon('left',15)+'上节','ArrowLeft')}
-    ${button('forward',section(1),'下节'+icon('right',15),'ArrowRight')}
+    ${button('back','上一节',icon('left',15)+'上节','ArrowLeft')}
+    ${button('forward','下一节','下节'+icon('right',15),'ArrowRight')}
     ${button('exit','退出播放',icon('close',19),'Escape')}
   </div>
   <div class="player-keys">
@@ -160,9 +160,9 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const rate=()=>boost?2:Number(speed.value)
   const cue=()=>cues[index]
-  let session,article,cues=[],pages,page,index,offset,stop
+  let session,article,cues=[],pages,page,index,offset,playback
   let paused,muted,reason,boost,ended,marked
-  let frame,ownY,settling,gesture,holdTimer
+  let frame,ownY,settling,gesture,holdTimer,swipe,turning,slide
   speed.value='1'
 
   function setButton(name,label,content){
@@ -172,19 +172,30 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     control.setAttribute('aria-label',label)
     control.innerHTML=content
   }
+  function message(){
+    if(!cue())return '正在翻页…'
+    if(cue().lab)return '试一试 · 上滑继续'
+    if(ended)return '已读到最后'
+    if(paused)return '已暂停'
+    if(boost)return '快读中 · 2×'
+    if(reason)return reason+' · 静音中'
+    const last=cue().block===cues.at(-1).block
+    const hint=last&&pages[page+1]?'上滑换节':index===0?'上滑跳段':'长按 2×'
+    return (muted?'静音跟读':'朗读中')+' · '+hint
+  }
   function render(){
     const lab=cue()?.lab
-    const message=!cue()?'正在翻页…':lab?'试一试 · 上滑继续':ended?'已读到最后':paused?'已暂停':
-      boost?'快读中 · 2×':reason?reason+' · 静音中':(muted?'静音跟读':'朗读中')+' · 长按 2×'
-    if(status.textContent!==message)status.textContent=message
+    const label=message()
+    if(status.textContent!==label)status.textContent=label
     dock.classList.toggle('is-lab',!!lab)
     dock.classList.toggle('is-boost',boost)
+    dock.classList.toggle('is-retry',!!reason)
     setButton('pause',lab?'继续阅读':ended?'重读本节':paused?'继续播放':'暂停',lab?play+'继续':paused?play:pauseIcon)
     setButton('sound',muted?reason?'重试朗读':'开启声音':'静音',muted?off:on)
     key('sound').setAttribute('aria-pressed',String(muted))
     key('back').disabled=!cue()||page===0
     key('forward').disabled=!cue()||page===pages.length-1
-    key('prev').disabled=!cue()||index===0&&page===0
+    key('prev').disabled=!cue()||index===0
     key('next').disabled=!cue()||cue().block===cues.at(-1).block&&page===pages.length-1
     key('pause').disabled=!cue()
   }
@@ -212,13 +223,15 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     return match
   }
   function center(manual=false){
-    const {top,height,center}=viewport()
+    cancelAnimationFrame(frame)
+    const {top,height,center:middle}=viewport()
     const {block,range,lab}=cue()
     const box=block.getBoundingClientRect()
     const rect=lab||block.matches('.plate')&&box.height<=height?box:range.getBoundingClientRect()
-    if(manual&&lab&&box.height>height)return
-    const delta=rect.height>height?rect.top-top:rect.top+rect.height/2-center
-    cancelAnimationFrame(frame)
+    if(manual&&lab&&box.height>height&&box.top<=top)return
+    // 读者可以继续向下看笔记、参考资料和书末按钮，不把末段强拉回屏幕中央。
+    if(manual&&block===cues.at(-1).block&&rect.bottom<middle)return
+    const delta=rect.height>height?rect.top-top:rect.top+rect.height/2-middle
     const y=scrollY, start=performance.now()
     const target=Math.max(0,Math.min(root.scrollHeight-innerHeight,y+delta))
     if(Math.abs(target-y)<2)return
@@ -230,7 +243,13 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     }
     move()
   }
+  // 图解展开、重试或横竖屏切换后，仍然装得下才重新居中。
+  const labSize=new ResizeObserver(()=>{
+    if(!cue()?.lab||gesture||settling||cue().el.querySelector('input:focus,textarea:focus'))return
+    if(cue().el.getBoundingClientRect().height<=viewport().height)center()
+  })
   function unmark(){
+    labSize.disconnect()
     CSS.highlights?.delete('read-along')
     marked?.classList.remove('reading-now')
     marked=null
@@ -239,21 +258,24 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     unmark()
     marked=cue().el
     marked.classList.add('reading-now')
+    if(cue().lab)labSize.observe(marked)
     if(cue().range&&CSS.highlights)CSS.highlights.set('read-along',new Highlight(cue().range))
   }
   function silence(){
-    if(stop)offset=stop()
-    stop=null
+    if(playback)offset=playback.stop()
+    playback=null
   }
   function speak(){
     if(!cue()||paused||cue().lab||settling)return
-    stop=narrate(cue().text,offset,rate(),muted,()=>{
-      stop=null
+    // 部分引擎在 speak 返回前就报错，静音接手后不能被旧句的返回值覆盖。
+    const current=playback={}
+    current.stop=narrate(cue().text,offset,rate(),muted,()=>{
+      playback=null
       if(index+1<cues.length)seek(index+1)
       else if(pages[page+1])turn(1)
       else{ended=paused=true;render()}
     },(message,at)=>{
-      stop=null
+      playback=null
       offset=at
       muted=true
       reason=message
@@ -263,8 +285,9 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   }
   function seek(i,manual=false){
     silence()
+    slide?.cancel()
     clearTimeout(settling)
-    settling=null
+    settling=swipe=null
     index=i
     offset=0
     ended=false
@@ -276,6 +299,7 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   function turn(direction){
     if(!cue()||!pages[page+direction])return
     silence()
+    turning=direction
     location.hash=pages[page+direction]
   }
   function step(direction){
@@ -283,8 +307,8 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     let i=index
     while(cues[i]&&cues[i].block===cue().block)i+=direction
     if(!cues[i]){
-      if(direction<0&&page===0)seek(0)
-      else turn(direction)
+      if(direction<0)seek(0)
+      else if(pages[page+1])turn(1)
       return
     }
     while(i>0&&cues[i-1].block===cues[i].block)i--
@@ -294,6 +318,8 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     if(!session)return
     silence()
     paused=true
+    clearTimeout(settling)
+    settling=swipe=null
     release()
     render()
   }
@@ -324,7 +350,6 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   }
 
   // 让浏览器处理普通拖动和惯性。只在松手且停止滚动后，按可用视口重找句子。
-  let swipe
   function settle(){
     clearTimeout(settling)
     settling=setTimeout(()=>{
@@ -338,8 +363,9 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     },170)
   }
   function scroll(){
-    if(!cue()||Math.abs(scrollY-ownY)<1||document.querySelector('dialog[open]'))return
+    if(!cue()||Math.abs(scrollY-ownY)<1||document.querySelector('dialog[open],textarea:focus,input:focus:not([type=range])'))return
     ownY=scrollY
+    slide?.cancel()
     cancelAnimationFrame(frame)
     silence()
     settle()
@@ -358,6 +384,7 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     if(e.touches?.length>1)return release()
     if(!cue()||e.target.closest(controls))return
     const point=e.touches?.[0]||e
+    clearTimeout(holdTimer)
     gesture={x:point.clientX,y:point.clientY}
     if(cue().lab||paused||settling||e.target.closest('#demo,.ix-lab'))return
     holdTimer=setTimeout(()=>{
@@ -372,17 +399,15 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     const dx=Math.abs(point.clientX-gesture.x),up=gesture.y-point.clientY
     if(Math.max(dx,Math.abs(up))<9)return
     clearTimeout(holdTimer)
+    if(e.touches&&Math.abs(up)>dx)cancelAnimationFrame(frame)
     if(boost){
       boost=false
       changeSpeed()
     }
     if(!e.touches||!cue())return
-    if(gesture.held){
-      if(e.cancelable)e.preventDefault()
-      return
-    }
+    if(gesture.held)return
     if(up>dx*1.25){
-      const last=cue().block===cues.at(-1).block
+      const last=cue().block===cues.at(-1).block&&pages[page+1]
       const visible=cue().lab&&cue().el.getBoundingClientRect().bottom<=viewport().bottom+3
       // 完整看过图解才能上滑离开。特长的图解中间仍然能原生滚动。
       if((last||visible)&&e.cancelable){
@@ -396,7 +421,7 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     const point=e.changedTouches?.[0]
     if(point&&cue()&&!gesture.held){
       const dy=gesture.y-point.clientY,dx=Math.abs(gesture.x-point.clientX)
-      if(dy>Math.max(40,dx*1.35)){
+      if(dy>Math.max(40,dx*1.35)&&!key('next').disabled){
         const box=cue().el.getBoundingClientRect(),view=viewport()
         if(!cue().lab||gesture.step||box.height<=view.height||box.bottom<view.center){
           swipe={step:gesture.step||cue().lab}
@@ -420,18 +445,23 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     }
   }
 
-  function leave(path){
-    if(!session)return
+  function clearPage(){
     silence()
     unmark()
+    slide?.cancel()
+    slide=null
     cancelAnimationFrame(frame)
     clearTimeout(settling)
-    settling=swipe=null
-    article=null
+    clearTimeout(holdTimer)
+    gesture=settling=swipe=article=null
+    boost=false
     cues=[]
-    release()
-    if(!lessons.includes(path)&&!entries.includes(path))exit()
-    else render()
+  }
+  function leave(path){
+    if(!session)return
+    if(!lessons.includes(path)&&!entries.includes(path))return exit()
+    clearPage()
+    render()
   }
   function ready(initial=false){
     if(!session)return
@@ -439,21 +469,24 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     pages=article.matches('.ix-entry')?entries:lessons
     page=pages.indexOf(main.dataset.page)
     cues=readingOrder(article)
+    const term=pages===entries
+    setButton('back',term?'上一个词条':'上一节',icon('left',15)+(term?'上个':'上节'))
+    setButton('forward',term?'下一个词条':'下一节',(term?'下个':'下节')+icon('right',15))
     layout()
     ownY=scrollY
     seek(initial?nearest():0,initial)
+    if(turning&&!reduced.matches){
+      slide=article.animate([{transform:`translateY(${turning*32}vh)`},{transform:'none'}],
+        {duration:280,easing:'cubic-bezier(.18,.8,.3,1)'})
+    }
+    turning=0
   }
   function exit(){
     if(!session)return
     session.abort()
     session=null
-    silence()
-    unmark()
-    clearTimeout(holdTimer)
-    clearTimeout(settling)
-    cancelAnimationFrame(frame)
-    gesture=settling=swipe=article=null
-    cues=[]
+    clearPage()
+    turning=0
     dock.remove()
     root.classList.remove('playing')
     root.style.removeProperty('--player-space')
@@ -486,12 +519,14 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     listen(window,'blur',release)
     listen(window,'pagehide',pause)
     listen(document,'visibilitychange',()=>{if(document.hidden)pause()})
-    listen(main,'focusin',e=>{if(e.target.matches('textarea,input:not([type=range]),[contenteditable]'))pause()})
+    listen(main,'focusin',e=>{
+      if(!cue()?.lab&&e.target.matches('textarea,input:not([type=range]),[contenteditable]'))pause()
+    })
     listen(document,'keydown',keyboard,false)
     listen(window,'resize',()=>{
       if(!cue())return
       layout()
-      if(!settling&&!gesture&&!cue().lab&&!paused)center()
+      if(!settling&&!gesture&&!paused)center(true)
     })
   }
   return {start,exit,leave,ready,pause}

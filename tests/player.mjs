@@ -1,0 +1,455 @@
+// 浏览器真实布局、触摸和计时。语音事件可控，便于重放取消后的迟到回调，不要求 CI 安装音色。
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+import { output } from '../build.mjs'
+
+const root=new URL('../',import.meta.url)
+const web='http://book.test/ui-intro/'
+const browser=await chromium.launch({channel:'chrome'})
+const button=name=>'[data-play="'+name+'"]'
+
+function fakeSpeech(){
+  const synth={
+    calls:[],mode:'normal',overlap:false,
+    getVoices(){
+      if(this.mode==='local')return [{lang:'zh-CN',localService:false},{lang:'zh-TW',localService:true}]
+      return this.mode==='english'?[{lang:'en-US'}]:[{lang:'en-US'},{lang:'zh-TW'},{lang:'zh-CN',localService:true}]
+    },
+    speak(u){
+      if(this.active)this.overlap=true
+      this.active=u
+      this.calls.push(u)
+      if(this.mode==='blocked')return u.onerror({error:'not-allowed'})
+      if(this.mode==='stalled')return
+      u.onstart()
+    },
+    cancel(){
+      const previous=this.active
+      this.active=null
+      previous?.onerror({error:'interrupted'})
+    },
+    end(){
+      const current=this.active
+      this.active=null
+      current.onend()
+    },
+    late(){
+      for(const old of this.calls){
+        if(old===this.active)continue
+        old.onstart()
+        old.onboundary({charIndex:9})
+        old.onerror({error:'interrupted'})
+        old.onend()
+      }
+    }
+  }
+  Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {constructor(text){this.text=text}}})
+  Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true})
+}
+async function open({width=1280,height=850,offline=false,motion=false}={}){
+  const mobile=width<=450
+  const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,
+    reducedMotion:motion?'no-preference':'reduce',colorScheme:mobile?'dark':'light'})
+  page.setDefaultTimeout(6000)
+  const requests=[],errors=[],gates=new Map()
+  page.on('pageerror',error=>errors.push(error.message))
+  await page.addInitScript(fakeSpeech)
+  await page.route('**/*',async route=>{
+    const url=route.request().url()
+    if(url.startsWith('file:'))return route.continue()
+    const path=url.slice(web.length)
+    requests.push(path)
+    if(offline||!url.startsWith(web))return route.abort()
+    const gate=gates.get(path)
+    gates.delete(path)
+    if(await gate==='fail')return route.abort()
+    await route.fulfill({path:fileURLToPath(new URL(path,root))})
+  })
+  const hold=path=>{
+    const gate=Promise.withResolvers()
+    gates.set(path,gate.promise)
+    return gate.resolve
+  }
+  await page.context().setOffline(offline)
+  const ready=id=>page.waitForSelector('#content[data-page="'+id+'"]')
+  async function go(id){
+    await page.goto((offline?new URL(output,root).href:web+'index.html')+'#'+id)
+    await ready(id)
+  }
+  const tap=selector=>mobile?page.tap(selector):page.click(selector)
+  const key=name=>tap(button(name))
+  async function start(){
+    await tap('.listen')
+    await page.waitForSelector('.player')
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+  }
+  async function close(){
+    if(offline)assert.deepEqual(requests,[])
+    assert.deepEqual(errors,[])
+    assert(!await page.evaluate(()=>speechSynthesis?.overlap))
+    await page.close()
+  }
+  return {page,ready,go,key,start,close,hold,requests}
+}
+
+async function speech(offline){
+  const {page:p,go,key,start,close,requests}=await open({offline})
+  await go('1-1')
+  assert(!requests.includes('player.js')&&!requests.includes('player.css'))
+  await p.fill('#note','我的私密笔记 <不能朗读>')
+  await p.evaluate(()=>window.scrollTo(0,0))
+  await start()
+  const current=()=>p.evaluate(()=>speechSynthesis.active?.text)
+  const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('guide:v1')))
+  const highlighted=()=>p.evaluate(()=>CSS.highlights.get('read-along')?.values().next().value.toString())
+  const title=await p.innerText('article h1')
+  assert.equal(await current(),title)
+  assert.equal(await highlighted(),title)
+  assert.equal(await p.evaluate(()=>speechSynthesis.active.voice.lang),'zh-CN')
+  assert(await p.isDisabled(button('back'))&&await p.isDisabled(button('prev')))
+  await p.evaluate(()=>{
+    speechSynthesis.active.onboundary({charIndex:5,charLength:3})
+    document.querySelector('[data-play=pause]').click()
+    speechSynthesis.late()
+  })
+  assert.equal(await current(),undefined)
+  assert.equal(await p.getAttribute(button('pause'),'aria-label'),'继续播放')
+  await key('pause')
+  assert.equal(await current(),title.slice(5))
+  await p.evaluate(()=>speechSynthesis.end())
+  assert.equal(await current(),'欢迎来到星星面包房。')
+  await p.evaluate(()=>speechSynthesis.end())
+  const sentence=await current()
+  await p.evaluate(()=>speechSynthesis.active.onboundary({charIndex:4,charLength:2}))
+  await p.selectOption('.player select','1.5')
+  assert.equal(await p.evaluate(()=>speechSynthesis.active.rate),1.5)
+  assert.equal(await current(),sentence.slice(4))
+  await key('sound')
+  assert.equal(await current(),undefined)
+  await p.waitForTimeout(380)
+  await key('sound')
+  assert((await current()).length<sentence.length-4&&sentence.endsWith(await current()))
+  assert.equal(await highlighted(),sentence)
+  const spoken=await current()
+  await p.evaluate(()=>speechSynthesis.late())
+  assert.equal(await current(),spoken)
+  await p.evaluate(()=>{while(speechSynthesis.active)speechSynthesis.end()})
+  assert(await p.isVisible('figure.reading-now'))
+  const aligned=()=>p.evaluate(()=>{
+    const rect=s=>document.querySelector(s).getBoundingClientRect()
+    const box=rect('article>figure')
+    return Math.abs(box.top+box.bottom-rect('.top').bottom-rect('.player').top)<3
+  })
+  assert(await aligned())
+  await p.click('.lv-pick button:last-child')
+  await p.click('.lv-buy')
+  assert.match(await p.innerText('.lv-msg'),/下单成功/)
+  assert.equal(await current(),undefined)
+  await key('pause')
+  assert.equal(await current(),'看得见、碰得到的部分')
+  await p.evaluate(()=>speechSynthesis.end())
+  const old=await current()
+  await p.click('.theme-switch')
+  assert.equal(await current(),old)
+  await p.keyboard.press('Control+k')
+  await p.waitForSelector('#filter')
+  assert.equal(await current(),undefined)
+  await p.keyboard.press('Escape')
+  await key('pause')
+  await p.keyboard.press('ArrowDown')
+  assert.equal(await current(),'从进店到吃上第一口')
+  await p.keyboard.press('ArrowUp')
+  assert.equal(await current(),'看得见、碰得到的部分')
+  await p.keyboard.press('Escape')
+  await p.evaluate(()=>speechSynthesis.late())
+  assert.equal(await p.locator('.reading-now,.player').count(),0)
+  assert.equal(await highlighted(),undefined)
+  assert.equal(await current(),undefined)
+  assert.equal(await p.evaluate(()=>document.activeElement.matches('.listen')),true)
+  assert.match(await p.innerText('.lv-msg'),/下单成功/)
+  assert.deepEqual((await state()).done,[])
+  assert.equal((await state()).notes['1-1'],'我的私密笔记 <不能朗读>')
+  // 已读到很后面再开播，测试起点和再次滚动都按实际视口决定。
+  await p.evaluate(()=>document.querySelector('.words section:last-child p').scrollIntoView({block:'center'}))
+  await start()
+  assert(await p.isVisible('.words section:last-child .reading-now'))
+  await p.evaluate(()=>document.querySelector('.words section:first-child p').scrollIntoView({block:'center'}))
+  await p.waitForSelector('.words section:first-child .reading-now')
+  assert((await p.innerText('.words section:first-child')).includes(await current()))
+  const now=await current()
+  await p.evaluate(()=>speechSynthesis.late())
+  assert.equal(await current(),now)
+  await p.fill('#note','测试继续编辑')
+  assert.equal(await current(),undefined)
+  await p.click('.saved')
+  await p.waitForSelector('.collection-head')
+  await p.evaluate(()=>speechSynthesis.late())
+  assert(!await p.locator('.listen,.player').count())
+  assert.equal(await p.evaluate(()=>speechSynthesis.calls.some(u=>/笔记|不能朗读/.test(u.text))),false)
+  await close()
+  console.log(offline?'断网单文件':'网页','· 声音接续、迟到事件、图解、定位、主题、搜索与退出通过')
+}
+async function quiet(){
+  const {page:p,go,start,key,ready,close}=await open({width:375,height:730,offline:true})
+  await go('7-6')
+  await p.evaluate(()=>speechSynthesis.mode='blocked')
+  await start()
+  assert.match(await p.innerText('.player-status'),/受限.*静音/)
+  assert.equal(await p.getAttribute(button('sound'),'aria-label'),'重试朗读')
+  await p.selectOption('.player select','2')
+  await p.waitForSelector('.intro.reading-now')
+  await key('pause')
+  const text=()=>p.evaluate(()=>CSS.highlights.get('read-along').values().next().value.toString())
+  const before=await text()
+  await p.waitForTimeout(900)
+  assert.equal(await text(),before)
+  await p.evaluate(()=>speechSynthesis.mode='local')
+  await key('sound')
+  assert(!await p.evaluate(()=>speechSynthesis.active))
+  await key('pause')
+  assert(before.endsWith(await p.evaluate(()=>speechSynthesis.active.text)))
+  assert.equal(await p.evaluate(()=>speechSynthesis.active.voice.localService),true)
+  await key('sound')
+  await key('forward')
+  await ready('8-1')
+  assert(await p.isVisible('h1.reading-now'))
+  assert.match(await p.innerText('.player-status'),/静音跟读/)
+  assert.equal(await p.inputValue('.player select'),'2')
+  await p.waitForSelector('.intro.reading-now')
+  await p.evaluate(()=>speechSynthesis.mode='english')
+  await key('sound')
+  assert.match(await p.innerText('.player-status'),/无中文语音/)
+  await p.evaluate(()=>speechSynthesis.mode='stalled')
+  await key('sound')
+  await p.waitForFunction(()=>document.querySelector('.player-status').textContent.includes('语音未启动'))
+  await p.evaluate(()=>speechSynthesis.late())
+  assert.equal(await p.getAttribute(button('sound'),'aria-pressed'),'true')
+  await key('exit')
+  await p.evaluate(()=>Object.defineProperty(window,'speechSynthesis',{value:null}))
+  await start()
+  await p.waitForFunction(()=>document.querySelector('.player-status').textContent.includes('语音不可用'))
+  await key('exit')
+  await close()
+  console.log('断网单文件 · 浏览器拦截、语音缺失、超时、重试及无声跨章推进通过')
+}
+
+async function loading(){
+  const {page:p,go,start,hold,ready,requests,key,close}=await open()
+  await go('home')
+  assert(!await p.locator('.listen').count())
+  await go('7-6')
+  assert(!requests.some(src=>src.startsWith('player.')))
+  const missing=hold('player.js')
+  await p.click('.listen')
+  missing('fail')
+  await p.waitForSelector('#notice.show')
+  assert(!await p.locator('.player').count())
+  const late=hold('player.js')
+  await p.click('.listen')
+  await p.evaluate(()=>location.hash='chapters')
+  await ready('chapters')
+  late()
+  await p.waitForFunction(()=>typeof window.createPlayer==='function')
+  assert(!await p.locator('.player').count())
+  await p.evaluate(()=>location.hash='7-6')
+  await ready('7-6')
+  await start()
+  const slow=hold('chapters/agent.js')
+  await key('forward')
+  await p.waitForSelector('.lesson-wait')
+  assert(!await p.evaluate(()=>speechSynthesis.active))
+  assert(await p.isDisabled(button('pause')))
+  await p.evaluate(()=>location.hash='1-1')
+  await ready('1-1')
+  slow()
+  await p.waitForFunction(()=>window.book.agent)
+  await p.evaluate(()=>speechSynthesis.late())
+  assert.equal(await p.evaluate(()=>speechSynthesis.active.text),await p.innerText('article h1'))
+  const fail=hold('chapters/gear.js')
+  await p.evaluate(()=>location.hash='9-1')
+  await p.waitForSelector('.pending')
+  fail('fail')
+  await p.waitForSelector('.failed [data-do=retry]')
+  assert(!await p.locator('.player').count())
+  await p.click('[data-do=retry]')
+  await ready('9-1')
+  await start()
+  assert.equal(requests.filter(src=>src==='player.css').length,1)
+  assert.equal(requests.filter(src=>src==='player.js').length,2)
+  await close()
+  console.log('网页 · 播放器按需加载、失败重试、慢速切章与迟到响应通过')
+}
+
+async function touchControls(p){
+  const cdp=await p.context().newCDPSession(p)
+  const event=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:y==null?[]:[{x,y}]})
+  async function swipe(x,y,dy){
+    await event('Start',x,y)
+    for(let i=1;i<=5;i++){
+      await p.waitForTimeout(40)
+      await event('Move',x,y-dy*i/5)
+    }
+    await event('End')
+  }
+  return {event,swipe}
+}
+async function gestures(offline){
+  const {page:p,go,start,key,ready,close}=await open({width:390,height:844,offline,motion:!offline})
+  const {event,swipe}=await touchControls(p)
+  await go('1-1')
+  await start()
+  await key('next')
+  await key('next')
+  await p.waitForFunction(()=>{
+    const rect=s=>document.querySelector(s).getBoundingClientRect()
+    const fig=rect('figure.reading-now')
+    return Math.abs(fig.top+fig.bottom-rect('.top').bottom-rect('.player').top)<3
+  })
+  await p.tap('.lv-pick button:last-child')
+  await p.tap('.lv-buy')
+  assert.match(await p.innerText('.lv-msg'),/下单成功/)
+  await swipe(30,442,145)
+  await p.waitForSelector('.words section:first-child h2.reading-now')
+  await p.waitForTimeout(350)
+  assert.equal(await p.evaluate(()=>speechSynthesis.active.text),'看得见、碰得到的部分')
+  await swipe(25,509,105)
+  await p.waitForSelector('.words section:nth-child(2) .reading-now')
+  await p.waitForTimeout(350)
+  await p.selectOption('.player select','1.25')
+  const rate=()=>p.evaluate(()=>speechSynthesis.active?.rate)
+  for(const end of ['End','Cancel','blur','Move']){
+    await event('Start',22,395)
+    await p.waitForSelector('.player.is-boost')
+    assert.equal(await rate(),2)
+    if(end==='blur')await p.evaluate(()=>dispatchEvent(new Event('blur')))
+    else await event(end,22,end==='Move'?318:undefined)
+    if(end==='blur'||end==='Move')await event('End')
+    await p.waitForSelector('.player:not(.is-boost)')
+    assert.equal(await p.inputValue('.player select'),'1.25')
+    // 拖动时旧声音立即停止，要等手指离开、滚动停稳后才有新的朗读。
+    if(end==='Move')await p.waitForFunction(()=>speechSynthesis.active?.rate===1.25)
+    assert.equal(await rate(),1.25)
+    assert.equal(await p.evaluate(()=>location.hash),'#1-1')
+  }
+  await p.evaluate(()=>location.hash='7-6')
+  await ready('7-6')
+  await p.evaluate(()=>{
+    for(let i=0;i<14&&!document.querySelector('.task .reading-now');i++)
+      document.querySelector('[data-play=next]').click()
+  })
+  await p.waitForSelector('.task .reading-now')
+  await p.waitForTimeout(350)
+  await swipe(10,510,270)
+  await ready('8-1')
+  assert.equal(await rate(),1.25)
+  assert.equal(await p.evaluate(()=>speechSynthesis.active.text),await p.innerText('article h1'))
+  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('guide:v1')).done),[])
+  await p.waitForTimeout(350)
+  await key('next')
+  await key('next')
+  await p.waitForTimeout(350)
+  const bottom=()=>p.evaluate(()=>document.querySelector('figure').getBoundingClientRect().bottom)
+  const top=await p.locator('.player').evaluate(el=>el.getBoundingClientRect().top)
+  assert(await bottom()>top)
+  await swipe(12,580,235)
+  await p.waitForTimeout(510)
+  assert(await bottom()<top&&await p.isVisible('figure.reading-now'))
+  await swipe(12,480,100)
+  await p.waitForSelector('.words section:first-child h2.reading-now')
+  await p.evaluate(()=>location.hash='insight/coyote-time')
+  await ready('insight/coyote-time')
+  await p.waitForTimeout(350)
+  await p.evaluate(()=>{while(speechSynthesis.active)speechSynthesis.end()})
+  await p.waitForTimeout(350)
+  const slider=p.locator('.ix-controls input[type=range]')
+  const box=await slider.boundingBox()
+  await event('Start',box.x+box.width*.62,box.y+box.height/2)
+  await p.waitForTimeout(465)
+  assert(!await p.locator('.is-boost').count())
+  await event('Move',box.x+box.width*.15,box.y+box.height/2-16)
+  await event('End')
+  assert(Number(await slider.inputValue())<60)
+  assert(await p.isVisible('.ix-lab.reading-now'))
+  await key('pause')
+  assert(await p.isVisible('.ix-entry section h2.reading-now'))
+  await key('forward')
+  await ready('insight/input-buffering')
+  assert.equal(await rate(),1.25)
+  await key('exit')
+  await swipe(10,600,210)
+  assert(await p.evaluate(()=>scrollY>0&&!speechSynthesis.active))
+  await close()
+  console.log(offline?'断网单文件':'网页','· 390 px 触摸、长按还原、图解滑块、上滑跳段和跨册续播通过')
+}
+
+// 逐句触发结束事件，跨过每个图解，核对两条播放顺序和各自的末页。
+async function completeBook(){
+  const {page:p,go,start,key,close}=await open({width:320,height:568,offline:true})
+  await go('1-1')
+  const lists=await p.evaluate(()=>[
+    chapters.flatMap(ch=>ch.lessons.map((_,i)=>ch.n+'-'+(i+1))),
+    insightIndex.map(([id])=>'insight/'+id)
+  ])
+  for(const ids of lists){
+    await go(ids[0])
+    await start()
+    for(const id of ids){
+      await p.waitForSelector('#content[data-page="'+id+'"] h1.reading-now')
+      const result=await p.evaluate(id=>{
+        const q=s=>document.querySelector(s)
+        const top=q('.top').getBoundingClientRect().bottom
+        const bottom=q('.player').getBoundingClientRect().top
+        let labs=0
+        // 上限防止回归时无限循环。
+        for(let n=0;n<150;n++){
+          if(location.hash!=='#'+id||q('.player-status').textContent.includes('最后'))return labs
+          if(q('figure.reading-now')){
+            if(speechSynthesis.active)return '图解处未停音'
+            labs++
+            if(id==='14-6'){
+              q('.ag-maker fieldset button').click()
+              const field=q('.ag-maker textarea')
+              field.value='私密任务草稿'
+              field.dispatchEvent(new Event('input'))
+              q('.ag-maker .ag-keep').click()
+            }
+            q('[data-play=pause]').click()
+          }else{
+            const range=CSS.highlights.get('read-along')?.values().next().value
+            if(!range||range.toString()!==speechSynthesis.active?.text)return '句子与高亮不符'
+            const box=range.getBoundingClientRect()
+            if(box.top<top||box.bottom>bottom)return '焦点被遮挡'
+            speechSynthesis.end()
+          }
+        }
+        return '没有到达末尾'
+      },id)
+      assert.equal(result,1,id)
+    }
+    assert(await p.isDisabled(button('forward'))&&await p.isDisabled(button('next')))
+    assert.match(await p.innerText('.player-status'),/已读到最后/)
+    await p.keyboard.press('ArrowRight')
+    assert.equal(await p.evaluate(()=>location.hash),'#'+ids.at(-1))
+    const y=await p.evaluate(()=>scrollY)
+    const {swipe}=await touchControls(p)
+    await swipe(8,390,230)
+    await p.waitForTimeout(400)
+    assert(await p.evaluate(y=>scrollY>y+80&&!speechSynthesis.active,y),'书末可以继续向下查看资料')
+    assert(!await p.evaluate(()=>speechSynthesis.calls.some(u=>u.text.includes('私密任务草稿'))))
+    await key('exit')
+  }
+  const state=await p.evaluate(()=>JSON.parse(localStorage.getItem('guide:v1')))
+  assert.deepEqual(state.done,[])
+  assert.match(state.notes['14-6'],/私密任务草稿/)
+  await close()
+  console.log('320 px · 断网单文件全书顺序、图解停留、逐句高亮、首末边界和自动续播通过')
+}
+
+try{
+  for(const offline of [false,true])await speech(offline)
+  await loading()
+  await quiet()
+  for(const offline of [false,true])await gestures(offline)
+  await completeBook()
+}finally{await browser.close()}

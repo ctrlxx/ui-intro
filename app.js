@@ -509,6 +509,7 @@ function offerPlayer(){
       player??=window.createPlayer({main,icon,lessons:classes.map(l=>l.id),entries:insightIndex.map(([id])=>'insight/'+id)})
       player.start()
     }catch{
+      player?.exit()
       requests.delete('player.js')
       toast('播放器未能打开，请再试一次')
     }finally{button.disabled=false}
@@ -585,6 +586,7 @@ async function route(){
   else if(page==='notes'||page==='saved')main.dataset.page='library'
   else main.dataset.page=topicFor(page)?.id||(['chapters','index'].includes(page)?page:'home')
   if(current||$('.ix-entry',main))offerPlayer()
+  else player?.exit()
 }
 function updateMeter(){
   $('#meter').style.width=(current?.mount?Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100:0)+'%'

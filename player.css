@@ -3,8 +3,8 @@
 .playing body{padding-bottom:var(--player-space)}
 .playing .tools .listen{display:none}
 .playing #notice{bottom:var(--player-space)}
-.playing article{-webkit-touch-callout:none}
-.playing article :is(h1,h2,h3,p,figcaption):not(#demo *,.ix-lab *){-webkit-user-select:none;user-select:none}
+.playing article :is(h1,h2,h3,p,figcaption):not(#demo *,.ix-lab *){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.playing article a{-webkit-touch-callout:default}
 .playing .reading-now{position:relative}
 .playing .reading-now:not(figure)::before{content:"";position:absolute;left:-12px;top:.15em;bottom:.15em;width:4px;border-radius:5px;background:var(--blue)}
 .playing figure.reading-now{outline:2px solid var(--blue);outline-offset:5px;border-radius:17px}
@@ -31,6 +31,8 @@
 .player-keys button{justify-self:center;min-width:46px;min-height:46px}
 .player [data-play=sound]{justify-self:start}
 .player [data-play=sound][aria-pressed=true]{color:var(--blue);background:var(--selected,#e6ebff)}
+.player.is-retry [data-play=sound]{flex-direction:column;gap:0;font-size:10px}
+.player.is-retry [data-play=sound]::after{content:"重试"}
 .player [data-play=prev] svg{transform:scaleX(-1)}
 .player [data-play=pause]{
   color:#191a1b;background:var(--marker);border:1.7px solid;box-shadow:2px 2px var(--shadow);
