@@ -3,6 +3,8 @@ const cors = {
   'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Expose-Headers': 'X-Book-Events',
+  'X-Book-Events': '2',
   'Access-Control-Max-Age': '3600',
   'Cache-Control': 'no-store',
   'Vary': 'Origin'
@@ -13,6 +15,7 @@ const actions = new Set([
   'start','random','lesson','previous','finish','bookmark','quiz','experiment','sources',
   'search','search_result','filter','term','insight_entry','copy','toc','menu','switch_view'
 ])
+const detailActions = new Set([...actions, 'dwell','theme','suggestion','up','close','export','other'])
 const pages = new Set(['home','design','agents','chapters','index','library','insight'])
 // 只接受已出版词条。不能用用户提交的任意英文短语、URL 或搜索词充当词条。
 const entries = `
@@ -24,15 +27,30 @@ const entries = `
   signifier breadcrumbs faceted-navigation tabs accordion modal-dialog focus-order autocomplete
   inline-validation liveness safety deadlock-freedom deadlock livelock starvation fairness
   linearizability sequential-consistency race-condition vacuously-true existential-quantification
+  anticipation affordance semantic-zoom backpressure hysteresis goodput
 `
 for (const id of entries.trim().split(/\s+/)) pages.add('insight/' + id)
 
+const validId = value => typeof value === 'string' && uuid.test(value)
+const validPage = value => typeof value === 'string' && (pages.has(value) || /^([1-9]|1[0-5])-[1-6]$/.test(value))
+const bounded = (value, max) => Number.isInteger(value) && value >= 0 && value <= max
+
 export function validEvent(data) {
-  return data !== null && typeof data === 'object' && Object.keys(data).length === 4 &&
-    typeof data.id === 'string' && uuid.test(data.id) &&
-    typeof data.visitor === 'string' && uuid.test(data.visitor) &&
-    typeof data.page === 'string' && (pages.has(data.page) || /^([1-9]|1[0-5])-[1-6]$/.test(data.page)) &&
-    actions.has(data.action)
+  if (!data || typeof data !== 'object' || !validId(data.id) || !validId(data.visitor) || data.id === data.visitor ||
+      !validPage(data.page)) return false
+  // 已缓存的旧网页只能继续写原有汇总。明细必须字段齐全，拒绝任意附加数据。
+  const size = Object.keys(data).length
+  if (size === 4) return actions.has(data.action)
+  if (size !== 9 || !detailActions.has(data.action) || !validId(data.session) || !validId(data.view) ||
+      !bounded(data.visibleMs, 86400000) || !bounded(data.scrollPct, 100)) return false
+  if (data.session === data.visitor || data.view === data.visitor ||
+      data.session === data.view || data.session === data.id) return false
+  if (data.action === 'view') {
+    return data.id === data.view && data.visibleMs === 0 && data.scrollPct === 0 && data.target === null
+  }
+  if (data.id === data.view) return false
+  if (data.action === 'dwell') return data.visibleMs > 0 && data.target === null
+  return data.target === null || validPage(data.target)
 }
 
 const maxBytes = 512
@@ -95,12 +113,17 @@ export function createHandler({ url, secret, pepper }, send = fetch) {
       // 不转发浏览器的请求头、凭据、地址或附加字段。只调用固定的写入函数。
       const headers = { apikey: secret, 'Content-Type': 'application/json' }
       if (secret.startsWith('eyJ')) headers.Authorization = 'Bearer ' + secret
+      const payload = {
+        p_id: data.id, p_visitor: await pseudonym(signingKey, data.visitor),
+        p_page: data.page, p_action: data.action
+      }
+      if (data.view) Object.assign(payload, {
+        p_session: data.session, p_view: data.view, p_target: data.target,
+        p_visible_ms: data.visibleMs, p_scroll_pct: data.scrollPct
+      })
       const response = await send(url + '/rest/v1/rpc/record_book_event', {
         method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(5000),
-        body: JSON.stringify({
-          p_id: data.id, p_visitor: await pseudonym(signingKey, data.visitor),
-          p_page: data.page, p_action: data.action
-        })
+        body: JSON.stringify(payload)
       })
       if (!response.ok) return reply(503)
       const accepted = await response.json()

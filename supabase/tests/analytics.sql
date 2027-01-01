@@ -11,7 +11,7 @@ select ok(not has_function_privilege(r, 'public.record_book_event(uuid,text,text
   r || ' 无权调用写入函数') from (values ('anon'),('authenticated')) roles(r);
 select ok(not has_function_privilege(r, 'book_analytics.record_event(uuid,text,text,text)','execute'),
   r || ' 无权调用私有写入函数') from (values ('anon'),('authenticated')) roles(r);
-select ok(bool_and(relrowsecurity) and count(*) = 4, '全部基础表开启 RLS')
+select ok(bool_and(relrowsecurity) and count(*) = 5, '五张基础表均开启 RLS')
 from pg_class where relnamespace = 'book_analytics'::regnamespace and relkind = 'r';
 select ok(not bool_or(has_table_privilege(r, c.oid, 'select,insert,update,delete,truncate')),
   r || ' 无明细或报表权限')
@@ -20,7 +20,8 @@ where relnamespace = 'book_analytics'::regnamespace and relkind in ('r','v') gro
 select ok(exists(select 1 from cron.job where jobname='book-analytics-purge' and active), '清理计划已注册');
 
 -- 独立于验证时已有的本地测试流量。
-truncate book_analytics.activity, book_analytics.totals, book_analytics.limits, book_analytics.receipts;
+truncate book_analytics.activity, book_analytics.totals, book_analytics.limits, book_analytics.receipts,
+  book_analytics.events;
 set local role service_role;
 select ok(public.record_book_event('ae10f711-3cb2-48b2-92c2-2a009ff22418', repeat('a',64),'home','view'), '后台可写入访问');
 select ok(public.record_book_event('ae10f711-3cb2-48b2-92c2-2a009ff22418', repeat('a',64),'home','view'), '同一次重试可确认');
@@ -34,6 +35,7 @@ select results_eq(
   '按北京时间去重并汇总 PV、UV、点击、点击人数、新老访客');
 select is((select hits from book_analytics.totals where page='home' and action='view'),2,'页面与动作汇总不重复');
 select is((select count(*) from book_analytics.receipts),4::bigint,'仅保留 4 条去重凭据');
+select is((select count(*) from book_analytics.events),0::bigint,'旧版请求仍只计入汇总');
 select ok((select d1_pct is null and d7_pct is null and d30_pct is null from book_analytics.retention),
   '首日不能提早报告 0%');
 select throws_ok($$select public.record_book_event(gen_random_uuid(),repeat('e',64),'home','unknown')$$,

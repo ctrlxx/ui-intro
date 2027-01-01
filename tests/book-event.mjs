@@ -7,6 +7,8 @@ import { createHandler, validEvent } from '../supabase/functions/book-event/hand
 
 const origin = 'https://ui.czk.ai'
 const event = { id: crypto.randomUUID(), visitor: crypto.randomUUID(), page: 'home', action: 'view' }
+const view = { ...event, session: crypto.randomUUID(), view: event.id, visibleMs: 0, scrollPct: 0, target: null }
+const dwell = { ...view, id: crypto.randomUUID(), action: 'dwell', visibleMs: 13200, scrollPct: 68 }
 const options = { url: 'https://db.invalid', secret: 'test-server-key', pepper: 'a'.repeat(64) }
 function request(body = event, { method='POST', headers, query='' } = {}) {
   return new Request('https://test.invalid/functions/v1/book-event' + query, {
@@ -17,9 +19,63 @@ function request(body = event, { method='POST', headers, query='' } = {}) {
 
 test('网页目录与服务端的页面白名单一致', () => {
   const book = loadBook(readFileSync(new URL('../index.html',import.meta.url),'utf8'))
-  for (const ch of book.chapters) ch.lessons.forEach((_,i) =>
-    assert(validEvent({ ...event, page:ch.n+'-'+(i+1) })))
-  for (const [id] of book.insightIndex) assert(validEvent({ ...event, page:'insight/'+id }), id)
+  const published = [
+    ...book.chapters.flatMap(ch=>ch.lessons.map((_,i)=>ch.n+'-'+(i+1))),
+    ...book.insightIndex.map(([id])=>'insight/'+id)
+  ]
+  for (const page of published) {
+    assert(validEvent({ ...event,page }),page)
+    assert(validEvent({ ...dwell,page }),page)
+    assert(validEvent({ ...dwell,action:'search_result',target:page }),page)
+  }
+})
+
+test('新版明细仅传固定字段和脱敏访客编号，旧客户端仍发四字段', async () => {
+  const calls = []
+  const handle = createHandler(options,async (url,init)=>{
+    assert.equal(url,options.url+'/rest/v1/rpc/record_book_event')
+    assert(!init.body.includes(view.visitor))
+    calls.push(JSON.parse(init.body))
+    return Response.json(true)
+  })
+  const click = { ...dwell, id:crypto.randomUUID(), action:'insight_entry', target:'insight/coyote-time' }
+  for (const item of [event,view,dwell,click]) {
+    assert.equal((await handle(request(item))).status,204)
+  }
+  const visitor = calls[0].p_visitor
+  assert.match(visitor,/^[a-f0-9]{64}$/)
+  assert.equal(Object.keys(calls[0]).length,4)
+  for (const [i,item] of [view,dwell,click].entries()) {
+    assert.deepEqual(calls[i+1],{
+      p_id:item.id, p_visitor:visitor, p_page:'home', p_action:item.action, p_session:view.session,
+      p_view:view.id, p_target:item.target, p_visible_ms:item.visibleMs, p_scroll_pct:item.scrollPct
+    })
+  }
+  for (const action of ['theme','suggestion','up','close','export','other']) {
+    assert(validEvent({...click, action, target:null}))
+  }
+  assert(validEvent({...dwell,visibleMs:86400000,scrollPct:100}))
+})
+
+test('明细拒绝夹带隐私字段、非法关联、非整数或越界的时间和滚动数据', async () => {
+  let writes=0
+  const handle=createHandler(options,()=>{writes++})
+  const click={...dwell, action:'lesson',target:'2-2'}
+  for (const bad of [
+    {...event,action:'dwell'}, {...event,view:view.id}, {...view,id:dwell.id}, {...view,scrollPct:1},
+    {...view,target:'home'}, {...view,visibleMs:1}, {...click,view:click.id}, {...click,session:click.view},
+    {...click,view:click.visitor}, {...click,id:click.visitor}, {...click,session:click.visitor},
+    {...click,target:'https://example.org'}, {...click,target:'insight/not-in-book'},
+    {...click,target:'home?note=private'}, {...click,target:'16-1'}, {...click,target:undefined},
+    {...click,target:['home']}, {...click,note:'private'}, {...click,page:'library?secret'},
+    {...dwell,visibleMs:0}, {...dwell,visibleMs:86400001}, {...dwell,visibleMs:0.5},
+    {...dwell,visibleMs:-1}, {...dwell,visibleMs:'1000'}, {...dwell,scrollPct:101},
+    {...dwell,scrollPct:-1}, {...dwell,scrollPct:1.1}, {...dwell,scrollPct:null},
+    {...dwell,target:'library'}, {...dwell,session:'bad'}, {...dwell,view:[]}
+  ]) assert.equal((await handle(request(bad))).status,400,JSON.stringify(bad))
+  assert.equal((await handle(request(dwell,{headers:{'Sec-GPC':'1'}}))).status,204)
+  assert.equal((await handle(request(click,{headers:{DNT:'1'}}))).status,204)
+  assert.equal(writes,0)
 })
 
 test('只接受本站 JSON POST。预检和浏览器隐私信号不写库', async () => {
@@ -34,6 +90,9 @@ test('只接受本站 JSON POST。预检和浏览器隐私信号不写库', asyn
   assert.equal(preflight.status,204)
   assert.equal(preflight.headers.get('access-control-allow-origin'),origin)
   assert.equal(preflight.headers.get('access-control-allow-credentials'),null)
+  const rejected=await handle(request({}))
+  assert.equal(rejected.headers.get('access-control-expose-headers'),'X-Book-Events')
+  assert.equal(rejected.headers.get('x-book-events'),'2')
   assert.equal((await handle(request(event,{ method:'GET' }))).status,405)
   assert.equal((await handle(request(event,{ headers:{ 'Content-Type':'text/plain' } }))).status,415)
   assert.equal((await handle(request(event,{ query:'?q=note' }))).status,400)

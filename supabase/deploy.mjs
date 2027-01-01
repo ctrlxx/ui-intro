@@ -37,7 +37,8 @@ if (apply) {
     method:'POST',headers:{ Origin:origin,'Content-Type':'application/json' },body:'{}',
     redirect:'error',signal:AbortSignal.timeout(15000)
   })
-  if (response.status !== 400 || response.headers.get('access-control-allow-origin') !== origin) {
+  if (response.status !== 400 || response.headers.get('access-control-allow-origin') !== origin ||
+      response.headers.get('x-book-events') !== '2') {
     throw new Error('入口校验未通过，未修改网页配置。请检查部署与函数日志')
   }
   if (readFileSync(index,'utf8') !== html) throw new Error('部署期间网页发生变化，已保留修改，请重新运行')
