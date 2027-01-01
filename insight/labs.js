@@ -555,7 +555,77 @@ window.insightLab=(root,entry,art)=>{
     })
   }
 
-  const labs={jump,height,impact,boxes,dodge,frames,results,dates,disclose,find,latency,fallback,save,panels,fields,progress,queue,order,race,truth}
+  function anticipation(){
+    show('先蹲一下，还是直接跳？','同样的起跳时刻与高度 · 逐帧看两个角色。在起跳前，只有右边先改变姿态。',[slider('动作时刻',0,4,1,0,'帧')],frame=>{
+      const y=[84,84,84,28,84][frame]
+      const pose=(x,right)=>{const crouch=right&&frame===1;return '<g transform="translate('+x+' '+(y+(crouch?12:0))+') scale(1 '+(crouch?.67:1)+')">'+box(-19,-32,38,32,right?mint:lilac,7)+ '<g transform="translate(0 -16)">'+eyes+'</g></g>'}
+      return [picture(142,label(86,18,'直接跳',14)+label(254,18,'预备动作',14)+
+        '<path d="M12 86H160M180 86H328" stroke-width="2" stroke-dasharray="4 3"/>'+pose(86,false)+pose(254,true)+
+        label(86,113,['准备','等待','等待','起跳','落地'][frame])+label(254,113,['准备','下蹲','蓄力结束','起跳','落地'][frame])+label(170,137,'第 '+frame+' 帧 · 同一时间轴',12)),
+        ['两边都在地面，先猜谁会跳。','右边先下蹲，给出起跳线索；左边仍等待。','两边都尚未起跳。','两边在同一帧起跳，示意高度相同。','两边一同落地。'][frame]]
+    })
+  }
+  function affordance(){
+    show('把手和门锁，是同一回事吗？','左门始终能打开；右门可独立改变提示和门锁。切换「试着推门」看实际结果。',[
+      pick('右门提示',['无提示','有把手和文字'],1),pick('右门门锁',['没锁','已锁']),pick('试着推门',['观察','尝试打开'])],(hint,locked,attempt)=>{
+      const door=(x,handle,lock)=>{const open=attempt&&!lock;return box(x,24,86,99,cream,3)+
+        (open?'<path d="M'+x+' 24l-31 15v80l31 4z" fill="'+mint+'"/>':box(x+4,29,78,90,lilac,2))+
+        (handle&&!open?box(x+57,70,15,7,sun,3)+label(x+43,49,'推',13):'')+
+        label(x+43,145,attempt?(lock?'不能打开':'已打开'):'还没尝试',14)}
+      return [picture(161,label(84,16,'左门 · 无提示')+label(258,16,'右门')+door(42,false,false)+door(215,hint,locked)),
+        attempt?(locked?'左门真的打开了；右门被锁住，即使有把手也无法打开。':'两扇门都真的能开。提示只影响你能否发现行动。'):'先观察，再尝试。右门提示与门锁可以独立改变。']
+    })
+  }
+  function semanticZoom(){
+    const records=[
+      [['跨 AZ 切流','通过'],['实例重建','通过'],['配置回滚','通过'],['地域切换','未知 · 缺结果证据']],
+      [['故障隔离','通过'],['读流量切换','通过'],['写恢复','失败'],['回滚','失败']]]
+    show('放大一张演练看板','固定八个合成场景：五通过、二失败、一未知。切换缩放方式和尺度，数据与服务范围不变。',[
+      pick('缩放方式',['普通放大','语义缩放'],1),slider('尺度',1,3,1,1,'档'),pick('聚焦服务',['A 网关','B 订单'])],(semantic,level,svc)=>{
+      const card=(x,y,w,h,txt,fill=cream,size=14)=>box(x,y,w,h,fill)+label(x+w/2,y+h/2+5,txt,size)
+      let diagram,conclusion
+      if(!semantic||level===1){const k=semantic?1:[1,1.18,1.40][level-1];diagram=label(170,19,'全部场景 · 8 项')+'<g transform="translate(170 74) scale('+k+') translate(-170 -74)">'+card(73,47,194,53,'5 / 8 通过',mint,21)+label(170,117,'2 失败 · 1 未知',13)+'</g>';conclusion=semantic?'总览只有总体结果；继续放大可见服务明细。':'只是把同一张汇总卡放大，没有新增场景证据。'}
+      else if(level===2){diagram=label(170,19,'同一批演练 · 按服务')+card(14,37,312,45,'A 网关：3 通过 · 1 未知',mint)+card(14,92,312,45,'B 订单：2 通过 · 2 失败',lilac);conclusion='总数仍是 5 通过、2 失败、1 未知；现在知道缺证据来自网关。'}
+      else {diagram=label(170,18,svc?'B 订单 · 4 场景':'A 网关 · 4 场景')+records[svc].map(([n,v],i)=>card(12,29+31*i,316,28,n+'　'+v,v.includes('未知')?lilac:v==='失败'?'#ffd5c8':mint,12)).join('');conclusion=svc?'订单的写恢复和回滚失败。':'地域切换没有足够证据，不能算通过或失败。'}
+      return [picture(165,diagram),conclusion]
+    })
+  }
+  function backpressure(){
+    show('队列要满了，还发八项吗？','教学模拟 · 每轮先消费，再产生需求。生产者每轮想发 8 项，队列上限 12。按额度时未发送工作暂缓产生，不是消失。',[
+      pick('发送规则',['固定发送','有额度才发']),slider('消费上限',1,8,1,3,'项/轮'),slider('推进轮数',1,6,1,4,'轮')],(controlled,c,rounds)=>{
+      let q=0,processed=0,rejected=0,deferred=0
+      for(let i=0;i<rounds;i++){const consumed=Math.min(q,c);q-=consumed;processed+=consumed;const accepted=Math.min(8,12-q);q+=accepted;if(controlled)deferred+=8-accepted;else rejected+=8-accepted}
+      const cells=Array.from({length:12},(_,i)=>box(8+i*27,65,24,28,i<q?(controlled?mint:sun):cream,3)).join('')
+      return [picture(168,label(170,19,'生产者 8 /轮　→　队列　→　消费者 '+c+' /轮',12)+
+        label(170,52,'队列 '+q+' / 12',16)+cells+
+        label(170,119,'已消费 '+processed+'　已拒绝 '+rejected+'　暂缓 '+deferred,13)+label(170,148,'需求 '+rounds*8+' = 消费 + 队列 + 拒绝 + 暂缓',12)),
+        controlled?'下游剩余额度约束上游，累计暂缓 '+deferred+' 项，队列不会无限增加。':'发送不随下游收缩，累计有 '+rejected+' 项到达后被拒绝。']
+    })
+  }
+  function hysteresis(){
+    show('同样 25℃，风扇为什么状态不同？','模拟温度顺序。A 单阈值 ≥25℃ 开；B ≥26℃ 开、≤24℃ 关。选择路径，看最后温度相同的两次结果。',[
+      pick('温度轨迹',['27→25','23→25','临界点抖动']),slider('推进步数',1,6,1,6,'步')],(mode,step)=>{
+      const seq=[[23,27,25,25,25,25],[27,23,25,25,25,25],[24,25.2,24.8,25.1,24.9,25]][mode].slice(0,step)
+      let a=false,b=false,ca=0,cb=0
+      for(const t of seq){const na=t>=25,nb=b?t>24:t>=26;ca+=Number(a!==na);cb+=Number(b!==nb);a=na;b=nb}
+      const row=(y,title,state,count)=>box(12,y,316,37,state?mint:lilac)+label(170,y+23,title+'：'+(state?'运行':'关闭')+' · 切换 '+count+' 次',14)
+      return [picture(148,label(170,17,'当前 '+seq.at(-1)+'℃ · 初始关闭',16)+
+        label(170,41,seq.join(' → '),12)+row(51,'单阈值 A',a,ca)+row(98,'滞回 B',b,cb)),
+        'A '+(a?'开':'关')+'，B '+(b?'开':'关')+'。B 在 24 至 26℃ 之间保持先前状态；切换次数分别为 '+ca+' 与 '+cb+'。']
+    })
+  }
+  function goodput(){
+    show('拒绝移到入口，有效完成增加了吗？','理想稳态 · 固定需求 1000/s，无重试和等待，准入的工作均按时正确完成。改变库存容量与拒绝位置。',[
+      pick('策略',['库存拒绝','入口按反馈准入']),slider('库存上限',100,1000,100,300,'次/秒')],(early,c)=>{
+      const r=1000-c,arr=early?c:1000
+      const bar=(y,value,name,fill)=>label(64,y+15,name,12)+box(112,y,216,23,cream,4)+(value?box(112,y,216*value/1000,23,fill,4):'')+label(220,y+16,value,14)
+      return [picture(178,bar(8,1000,'原始需求',lilac)+bar(43,arr,'到达库存',sun)+bar(78,c,'有效完成',mint)+
+        label(170,134,'入口拒绝 '+(early?r:0)+'　库存拒绝 '+(early?0:r),13)+label(170,161,'用户有效完成 '+c/10+'%',14)),
+        early?'少了 '+r+' 次/秒下游调用；有效吞吐仍是 '+c+' 次/秒。':'一千次/秒都抵达库存，拒绝 '+r+' 次；有效吞吐 '+c+' 次/秒。']
+    })
+  }
+
+  const labs={anticipation,affordance,semanticZoom,backpressure,hysteresis,goodput,jump,height,impact,boxes,dodge,frames,results,dates,disclose,find,latency,fallback,save,panels,fields,progress,queue,order,race,truth}
   labs[entry.lab]()
 }
 })()

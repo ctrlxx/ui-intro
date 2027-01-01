@@ -1240,6 +1240,13 @@ const apg = (title,path) => ['W3C · '+title+' Pattern', 'https://www.w3.org/WAI
 const java = (title,path) => ['Java Tutorials · '+title, 'https://docs.oracle.com/javase/tutorial/essential/concurrency/'+path+'.html']
 const array = method => ['MDN · Array.prototype.'+method+'()', 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/'+method]
 const refs = {
+  anticipation:["Adobe · 12 Principles of Animation", "https://www.adobe.com/creativecloud/animation/discover/principles-of-animation.html"],
+  zoom:["Bederson & Hollan · Pad++ (CHI 1995)", "https://chi1995.acm.org/proceedings/shortppr/bbb_bdy.htm"],
+  pressure:["Reactive Streams · JVM Specification", "https://github.com/reactive-streams/reactive-streams-jvm#specification"],
+  goodput:["Amazon Builders’ Library · Using load shedding to avoid overload", "https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/"],
+  hysteresis:["Texas Instruments · Schmitt Trigger Hysteresis", "https://www.ti.com/document-viewer/lit/html/SCEA046B/GUID-0E90A9D8-1C65-464E-B995-05F8EA13EC9F"],
+  affordance:["Don Norman · Affordances and Design", "https://jnd.org/affordances-and-design/"],
+
   jump:["Game Maker’s Toolkit · Platformer Toolkit / Behind the Code", 'https://gmtk.itch.io/platformer-toolkit/devlog/395523/behind-the-code'],
   stop:fighting('Hitstop'), stun:fighting('Hit Stun'), attack:fighting('Hitbox'), target:fighting('Hurtbox'),
   start:fighting('Startup'), active:fighting('Active'), recovery:fighting('Recovery'), invincible:fighting('Strike Invincible'),
@@ -1300,7 +1307,7 @@ game: [
     meaning:'暂时保存一个现在还不能执行的指令。如果角色在有效期内恢复了行动条件，就执行一次，过期就丢掉。',
     example:'小蓝书还在下落，小满提前 60 毫秒按了跳。游戏把这次输入记了 100 毫秒，所以它一碰到地面就又跳了起来。',
     note:'这次保留的是按键。窗口太长，玩家早已改了主意，角色却可能自己跳起来。连按时还得约定保留哪一次。',
-    request:'只记录最近一次按下跳键的时刻，落地时距按下不超过 100 毫秒就跳一次。用过或超时立即清除。',
+    request:'只记录最近一次按下跳键的时刻，落地时距按下不超过 100 毫秒就跳一次。用过或超时立即清除。Add a 100 ms input buffer so early jump presses are not lost.',
     connect:'用「边界测试」找出按键刚好失效的那一刻', lesson:'14-1',
     keys:'跳早 跳早了 落地前起跳 连跳 跳跃缓冲 Jump Buffer', lab:'jump', see:['coyote-time','recovery-frames'], refs:['jump']
   },
@@ -1403,6 +1410,31 @@ game: [
     request:'普通拳挥空后，第 5 到第 7 帧不能转身、走动或再次出拳，第 8 帧起恢复这三种操作。',
     connect:'对照「动效」，看收尾动作怎样交代结果', lesson:'2-6',
     keys:'打空 挥空 取消 后摇时间', lab:'frames', see:['active-frames','hitstun'], refs:['recovery','stun']
+  },
+  {
+    "id": "anticipation",
+    "zh": "预备动作",
+    "en": "Anticipation",
+    "aliases": [
+      "预期动作",
+      "蓄力姿态"
+    ],
+    "question": "为什么小蓝书跳之前先蹲一下？",
+    "meaning": "主动作之前的姿态变化，让人提前看出下一步要发生什么。起跳前短暂下蹲，便是一个预备动作。",
+    "example": "两只小蓝书在同一时刻跳向同样高度，左边跳前没变化，右边先压低身体。逐帧对比，右边的主动作更容易预判。",
+    "note": "预备动作不是命中后停顿的顿帧。游戏里还要区分动作的可读性与操作延迟，不能为了一段动效任意延迟输入响应。",
+    "request": "增加简短的起跳预备姿态，保持两版起跳时机与高度一致。Add a short anticipation pose before the jump without delaying input response.",
+    "connect": "用「动效」看姿态怎样预告下一步",
+    "lesson": "2-6",
+    "keys": "起跳前 下蹲 蓄力 动画预告 跳跃力量感",
+    "lab": "anticipation",
+    "see": [
+      "startup-frames",
+      "hitstop"
+    ],
+    "refs": [
+      "anticipation"
+    ]
   }
 ],
 ux: [
@@ -1566,7 +1598,7 @@ interaction: [
     note:'能不能拖，是操作本身。看不看得出能拖，是线索的事。提示可以拖，还得给不方便拖动的人提供按钮。',
     request:'票样超过一页时，露出下一张的边缘并标注「左右翻看」。同时提供上页、下页按钮，到末页就收起下一张的提示。',
     connect:'对比「可供性」，能做什么和从哪看出来？', lesson:'3-3',
-    keys:'操作提示 可点击 拖动暗示 可供性 把手', lab:'find', see:['information-scent','focus-order'], refs:['sign','scent']
+    keys:'操作提示 可点击 拖动暗示 可供性 把手', lab:'find', see:['information-scent','focus-order','affordance'], refs:['sign','scent']
   },
   {
     id:'breadcrumbs', zh:'面包屑导航', en:'Breadcrumbs', aliases:['面包屑','Breadcrumb Navigation'],
@@ -1647,6 +1679,49 @@ interaction: [
     request:'编号失焦时检查是否为 4 位数字，错误说明与输入框关联。更正后撤下提示，提交时再核验编号是否有效。',
     connect:'从输入框的「状态」看，哪里要改，哪里能保留？', lesson:'3-4',
     keys:'表单校验 输入框报错 即时验证 格式检查', lab:'fields', see:['error-prevention','error-recovery'], refs:['errors','validation']
+  },
+  {
+    "id": "affordance",
+    "zh": "可供性",
+    "en": "Affordance",
+    "question": "有把手的门一定能打开吗？",
+    "meaning": "某个物体和使用者之间真实存在的行动可能性。例如一扇没锁的门让人打开，而看见的把手和文字只是帮助判断怎么操作的线索。",
+    "example": "两扇门的打开能力最初相同。一扇有提示，一扇没提示。锁住右门后，把手依然可见，但门不再能打开。",
+    "note": "意符（signifier）是可见线索，可供性是实际的行动可能性；它也取决于使用者的能力。不要用按钮外观代替功能。",
+    "request": "核对实际能做的动作以及提示是否清楚；锁住的门不能打开。Make the action discoverable with a clearer signifier.",
+    "connect": "回到「可供性」课文，区分能力与线索",
+    "lesson": "3-3",
+    "keys": "门把手 看起来能按 能否打开 操作可能性",
+    "lab": "affordance",
+    "see": [
+      "signifier",
+      "information-scent"
+    ],
+    "refs": [
+      "affordance",
+      "sign"
+    ]
+  },
+  {
+    "id": "semantic-zoom",
+    "zh": "语义缩放",
+    "en": "Semantic Zoom",
+    "question": "放大看板，为什么不该只是字变大？",
+    "meaning": "同一批信息随观察尺度变换表达方式：远看概况，中间看各服务，近看每个场景的结果和证据。普通缩放只改变大小。",
+    "example": "八个演练有五个通过、两个失败、一个未知。语义缩放时从总览到两组服务，再看到缺证据的场景。数据和时间范围始终相同。",
+    "note": "未知不是失败，也不是通过；合成演练数据不是生产 SLO。放大字体不能自动增加信息，语义缩放也不等同于普通页面钻取。",
+    "request": "放大总览时切换到服务和场景证据。Add semantic zoom so the dashboard reveals scenario-level evidence as I zoom in.",
+    "connect": "用「响应式布局」比较视野改变后的表达",
+    "lesson": "2-4",
+    "keys": "地图缩放 放大看板 缩放层级 场景证据 信息层级",
+    "lab": "semanticZoom",
+    "see": [
+      "progressive-disclosure",
+      "faceted-navigation"
+    ],
+    "refs": [
+      "zoom"
+    ]
   }
 ],
 logic: [
@@ -1756,7 +1831,7 @@ logic: [
     meaning:'「所有人都通过」的反例是名单里有一个人没通过。名单为空，根本不可能有这样的反例，于是这句话为真。这就叫空真。它并没有说一定有人参加。',
     example:'空数组执行 [].every(x => x >= 60) 得到 true，检查函数一次也没运行。再看逻辑里的「如果小满交了卷，那么她签了名」。只有交卷却没签名才会推翻它。小满没交卷，前提为假，这个蕴含式也就空真了。',
     note:'若要同时保证有人参加，必须另查人数。示例假定名单是逐项填好的普通数组。JavaScript 的 every 会跳过稀疏数组的空位。',
-    request:'先确认成绩数组已逐项填好。只有 scores.length > 0 且 scores.every(x => x >= 60) 时，才显示「全员通过」。空数组显示「尚无人参加」。',
+    request:'先确认成绩数组已逐项填好。只有 scores.length > 0 且 scores.every(x => x >= 60) 时，才显示「全员通过」。空数组显示「尚无人参加」。The check is vacuously true because the selected test set is empty. Require non-empty coverage before accepting it.',
     connect:'没有可选项时，「全选」该怎么显示？', lesson:'4-3',
     keys:'空列表 every 空数组 全部通过 全称量词 全称量化 没有反例 空集 蕴含 显示成功 什么都没做', lab:'truth', see:['existential-quantification','empty-state'], refs:['emptySet','every']
   },
@@ -1769,6 +1844,80 @@ logic: [
     request:'在填完整的分数列表中，至少有一项达到 60 分才点亮「有人及格」。零人、全部不及格和一人及格分别验证。',
     connect:'用「边界测试」比较零个和一个符合条件的例子', lesson:'14-1',
     keys:'some 至少一个 有人通过 存在性 数组', lab:'truth', see:['vacuously-true','safety'], refs:['some','every','emptySet']
+  },
+  {
+    "id": "backpressure",
+    "zh": "背压",
+    "en": "Backpressure",
+    "aliases": [
+      "反压"
+    ],
+    "question": "下游处理不过来，上游还要不断发吗？",
+    "meaning": "消费能力有限时，把约束反馈给生产者，让它少发或暂缓发送。仅报告剩余容量或快速拒绝，不等于上游已经减速。",
+    "example": "库存每轮只能处理三项，订单想发八项。无控制时队列最多十二项，塞满就拒绝；有额度控制时只发能进入队列的工作，其余暂缓产生。",
+    "note": "模拟生产者可以暂停，实际外部请求未必能停。服务端还要保护并发和队列，调用方需执行反馈，跨多层传导并隔离不相关的业务。",
+    "request": "消费者落后时按可用额度发，不无限堆积或重试。Propagate backpressure upstream when consumers fall behind.",
+    "connect": "在「并行」任务中比较处理能力与等待",
+    "lesson": "11-5",
+    "keys": "队列堆积 消费跟不上 SDK RPC 跨服务 处理额度",
+    "lab": "backpressure",
+    "see": [
+      "goodput",
+      "starvation"
+    ],
+    "refs": [
+      "pressure",
+      "goodput"
+    ]
+  },
+  {
+    "id": "hysteresis",
+    "zh": "滞回",
+    "en": "Hysteresis",
+    "aliases": [
+      "迟滞",
+      "滞环"
+    ],
+    "question": "温度一直在阈值附近，风扇为什么反复开关？",
+    "meaning": "某个输入值的输出和系统此前的状态有关。打开与关闭采用不同阈值，便可避免在临界点反复切换。",
+    "example": "两个风扇都从关闭开始，A 到 25℃开启、低于 25℃关闭；B 到 26℃开启、到 24℃关闭。在 25℃附近抖动时，B 可能保持原来状态。",
+    "note": "滞回不是纯时间延迟。同样的 25℃，从 27℃下降时 B 开着，从 23℃升上来时 B 关着；阈值带过宽也可能令响应变慢。",
+    "request": "设独立的扩容和缩容阈值，避免临界点抖动。Add hysteresis to prevent autoscaling from flapping near the threshold.",
+    "connect": "用「边界测试」验证打开和关闭的两个阈值",
+    "lesson": "14-1",
+    "keys": "扩缩容抖动 告警恢复 温控 不同阈值",
+    "lab": "hysteresis",
+    "see": [
+      "backpressure",
+      "goodput"
+    ],
+    "refs": [
+      "hysteresis"
+    ]
+  },
+  {
+    "id": "goodput",
+    "zh": "有效吞吐量",
+    "en": "Goodput",
+    "aliases": [
+      "有效吞吐"
+    ],
+    "question": "网关少发七百个请求，用户成功得更多了吗？",
+    "meaning": "单位时间内正确完成且在用户可接受时限内的工作量。快速拒绝、错误响应、超时后才完成的操作不算用户有效完成。",
+    "example": "每秒一千个订单，库存每秒只能完成三百个。只在库存拒绝时，一千个抵达；网关根据反馈只放三百个时，库存少收七百个，但两种情况下有效完成都为三百。",
+    "note": "模型固定需求、无等待或重试且准入后按时完成。真实系统中的拒绝成本和排队可能影响有效吞吐；网络领域还常按净有效数据速率定义 goodput，需说明口径。",
+    "request": "分别度量原始需求、下游调用和按时正确完成数量。When we moved rejection upstream, downstream attempts fell, but goodput stayed flat.",
+    "connect": "用「累计数」核对请求和有效完成数量",
+    "lesson": "15-4",
+    "keys": "过载保护 QPS 压测 成功吞吐 拒绝前移 用户完成率",
+    "lab": "goodput",
+    "see": [
+      "backpressure",
+      "graceful-degradation"
+    ],
+    "refs": [
+      "goodput"
+    ]
   }
 ]
 }
@@ -2339,7 +2488,77 @@ window.insightLab=(root,entry,art)=>{
     })
   }
 
-  const labs={jump,height,impact,boxes,dodge,frames,results,dates,disclose,find,latency,fallback,save,panels,fields,progress,queue,order,race,truth}
+  function anticipation(){
+    show('先蹲一下，还是直接跳？','同样的起跳时刻与高度 · 逐帧看两个角色。在起跳前，只有右边先改变姿态。',[slider('动作时刻',0,4,1,0,'帧')],frame=>{
+      const y=[84,84,84,28,84][frame]
+      const pose=(x,right)=>{const crouch=right&&frame===1;return '<g transform="translate('+x+' '+(y+(crouch?12:0))+') scale(1 '+(crouch?.67:1)+')">'+box(-19,-32,38,32,right?mint:lilac,7)+ '<g transform="translate(0 -16)">'+eyes+'</g></g>'}
+      return [picture(142,label(86,18,'直接跳',14)+label(254,18,'预备动作',14)+
+        '<path d="M12 86H160M180 86H328" stroke-width="2" stroke-dasharray="4 3"/>'+pose(86,false)+pose(254,true)+
+        label(86,113,['准备','等待','等待','起跳','落地'][frame])+label(254,113,['准备','下蹲','蓄力结束','起跳','落地'][frame])+label(170,137,'第 '+frame+' 帧 · 同一时间轴',12)),
+        ['两边都在地面，先猜谁会跳。','右边先下蹲，给出起跳线索；左边仍等待。','两边都尚未起跳。','两边在同一帧起跳，示意高度相同。','两边一同落地。'][frame]]
+    })
+  }
+  function affordance(){
+    show('把手和门锁，是同一回事吗？','左门始终能打开；右门可独立改变提示和门锁。切换「试着推门」看实际结果。',[
+      pick('右门提示',['无提示','有把手和文字'],1),pick('右门门锁',['没锁','已锁']),pick('试着推门',['观察','尝试打开'])],(hint,locked,attempt)=>{
+      const door=(x,handle,lock)=>{const open=attempt&&!lock;return box(x,24,86,99,cream,3)+
+        (open?'<path d="M'+x+' 24l-31 15v80l31 4z" fill="'+mint+'"/>':box(x+4,29,78,90,lilac,2))+
+        (handle&&!open?box(x+57,70,15,7,sun,3)+label(x+43,49,'推',13):'')+
+        label(x+43,145,attempt?(lock?'不能打开':'已打开'):'还没尝试',14)}
+      return [picture(161,label(84,16,'左门 · 无提示')+label(258,16,'右门')+door(42,false,false)+door(215,hint,locked)),
+        attempt?(locked?'左门真的打开了；右门被锁住，即使有把手也无法打开。':'两扇门都真的能开。提示只影响你能否发现行动。'):'先观察，再尝试。右门提示与门锁可以独立改变。']
+    })
+  }
+  function semanticZoom(){
+    const records=[
+      [['跨 AZ 切流','通过'],['实例重建','通过'],['配置回滚','通过'],['地域切换','未知 · 缺结果证据']],
+      [['故障隔离','通过'],['读流量切换','通过'],['写恢复','失败'],['回滚','失败']]]
+    show('放大一张演练看板','固定八个合成场景：五通过、二失败、一未知。切换缩放方式和尺度，数据与服务范围不变。',[
+      pick('缩放方式',['普通放大','语义缩放'],1),slider('尺度',1,3,1,1,'档'),pick('聚焦服务',['A 网关','B 订单'])],(semantic,level,svc)=>{
+      const card=(x,y,w,h,txt,fill=cream,size=14)=>box(x,y,w,h,fill)+label(x+w/2,y+h/2+5,txt,size)
+      let diagram,conclusion
+      if(!semantic||level===1){const k=semantic?1:[1,1.18,1.40][level-1];diagram=label(170,19,'全部场景 · 8 项')+'<g transform="translate(170 74) scale('+k+') translate(-170 -74)">'+card(73,47,194,53,'5 / 8 通过',mint,21)+label(170,117,'2 失败 · 1 未知',13)+'</g>';conclusion=semantic?'总览只有总体结果；继续放大可见服务明细。':'只是把同一张汇总卡放大，没有新增场景证据。'}
+      else if(level===2){diagram=label(170,19,'同一批演练 · 按服务')+card(14,37,312,45,'A 网关：3 通过 · 1 未知',mint)+card(14,92,312,45,'B 订单：2 通过 · 2 失败',lilac);conclusion='总数仍是 5 通过、2 失败、1 未知；现在知道缺证据来自网关。'}
+      else {diagram=label(170,18,svc?'B 订单 · 4 场景':'A 网关 · 4 场景')+records[svc].map(([n,v],i)=>card(12,29+31*i,316,28,n+'　'+v,v.includes('未知')?lilac:v==='失败'?'#ffd5c8':mint,12)).join('');conclusion=svc?'订单的写恢复和回滚失败。':'地域切换没有足够证据，不能算通过或失败。'}
+      return [picture(165,diagram),conclusion]
+    })
+  }
+  function backpressure(){
+    show('队列要满了，还发八项吗？','教学模拟 · 每轮先消费，再产生需求。生产者每轮想发 8 项，队列上限 12。按额度时未发送工作暂缓产生，不是消失。',[
+      pick('发送规则',['固定发送','有额度才发']),slider('消费上限',1,8,1,3,'项/轮'),slider('推进轮数',1,6,1,4,'轮')],(controlled,c,rounds)=>{
+      let q=0,processed=0,rejected=0,deferred=0
+      for(let i=0;i<rounds;i++){const consumed=Math.min(q,c);q-=consumed;processed+=consumed;const accepted=Math.min(8,12-q);q+=accepted;if(controlled)deferred+=8-accepted;else rejected+=8-accepted}
+      const cells=Array.from({length:12},(_,i)=>box(8+i*27,65,24,28,i<q?(controlled?mint:sun):cream,3)).join('')
+      return [picture(168,label(170,19,'生产者 8 /轮　→　队列　→　消费者 '+c+' /轮',12)+
+        label(170,52,'队列 '+q+' / 12',16)+cells+
+        label(170,119,'已消费 '+processed+'　已拒绝 '+rejected+'　暂缓 '+deferred,13)+label(170,148,'需求 '+rounds*8+' = 消费 + 队列 + 拒绝 + 暂缓',12)),
+        controlled?'下游剩余额度约束上游，累计暂缓 '+deferred+' 项，队列不会无限增加。':'发送不随下游收缩，累计有 '+rejected+' 项到达后被拒绝。']
+    })
+  }
+  function hysteresis(){
+    show('同样 25℃，风扇为什么状态不同？','模拟温度顺序。A 单阈值 ≥25℃ 开；B ≥26℃ 开、≤24℃ 关。选择路径，看最后温度相同的两次结果。',[
+      pick('温度轨迹',['27→25','23→25','临界点抖动']),slider('推进步数',1,6,1,6,'步')],(mode,step)=>{
+      const seq=[[23,27,25,25,25,25],[27,23,25,25,25,25],[24,25.2,24.8,25.1,24.9,25]][mode].slice(0,step)
+      let a=false,b=false,ca=0,cb=0
+      for(const t of seq){const na=t>=25,nb=b?t>24:t>=26;ca+=Number(a!==na);cb+=Number(b!==nb);a=na;b=nb}
+      const row=(y,title,state,count)=>box(12,y,316,37,state?mint:lilac)+label(170,y+23,title+'：'+(state?'运行':'关闭')+' · 切换 '+count+' 次',14)
+      return [picture(148,label(170,17,'当前 '+seq.at(-1)+'℃ · 初始关闭',16)+
+        label(170,41,seq.join(' → '),12)+row(51,'单阈值 A',a,ca)+row(98,'滞回 B',b,cb)),
+        'A '+(a?'开':'关')+'，B '+(b?'开':'关')+'。B 在 24 至 26℃ 之间保持先前状态；切换次数分别为 '+ca+' 与 '+cb+'。']
+    })
+  }
+  function goodput(){
+    show('拒绝移到入口，有效完成增加了吗？','理想稳态 · 固定需求 1000/s，无重试和等待，准入的工作均按时正确完成。改变库存容量与拒绝位置。',[
+      pick('策略',['库存拒绝','入口按反馈准入']),slider('库存上限',100,1000,100,300,'次/秒')],(early,c)=>{
+      const r=1000-c,arr=early?c:1000
+      const bar=(y,value,name,fill)=>label(64,y+15,name,12)+box(112,y,216,23,cream,4)+(value?box(112,y,216*value/1000,23,fill,4):'')+label(220,y+16,value,14)
+      return [picture(178,bar(8,1000,'原始需求',lilac)+bar(43,arr,'到达库存',sun)+bar(78,c,'有效完成',mint)+
+        label(170,134,'入口拒绝 '+(early?r:0)+'　库存拒绝 '+(early?0:r),13)+label(170,161,'用户有效完成 '+c/10+'%',14)),
+        early?'少了 '+r+' 次/秒下游调用；有效吞吐仍是 '+c+' 次/秒。':'一千次/秒都抵达库存，拒绝 '+r+' 次；有效吞吐 '+c+' 次/秒。']
+    })
+  }
+
+  const labs={anticipation,affordance,semanticZoom,backpressure,hysteresis,goodput,jump,height,impact,boxes,dodge,frames,results,dates,disclose,find,latency,fallback,save,panels,fields,progress,queue,order,race,truth}
   labs[entry.lab]()
 }
 })()

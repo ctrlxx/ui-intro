@@ -12,6 +12,13 @@ const apg = (title,path) => ['W3C · '+title+' Pattern', 'https://www.w3.org/WAI
 const java = (title,path) => ['Java Tutorials · '+title, 'https://docs.oracle.com/javase/tutorial/essential/concurrency/'+path+'.html']
 const array = method => ['MDN · Array.prototype.'+method+'()', 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/'+method]
 const refs = {
+  anticipation:["Adobe · 12 Principles of Animation", "https://www.adobe.com/creativecloud/animation/discover/principles-of-animation.html"],
+  zoom:["Bederson & Hollan · Pad++ (CHI 1995)", "https://chi1995.acm.org/proceedings/shortppr/bbb_bdy.htm"],
+  pressure:["Reactive Streams · JVM Specification", "https://github.com/reactive-streams/reactive-streams-jvm#specification"],
+  goodput:["Amazon Builders’ Library · Using load shedding to avoid overload", "https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/"],
+  hysteresis:["Texas Instruments · Schmitt Trigger Hysteresis", "https://www.ti.com/document-viewer/lit/html/SCEA046B/GUID-0E90A9D8-1C65-464E-B995-05F8EA13EC9F"],
+  affordance:["Don Norman · Affordances and Design", "https://jnd.org/affordances-and-design/"],
+
   jump:["Game Maker’s Toolkit · Platformer Toolkit / Behind the Code", 'https://gmtk.itch.io/platformer-toolkit/devlog/395523/behind-the-code'],
   stop:fighting('Hitstop'), stun:fighting('Hit Stun'), attack:fighting('Hitbox'), target:fighting('Hurtbox'),
   start:fighting('Startup'), active:fighting('Active'), recovery:fighting('Recovery'), invincible:fighting('Strike Invincible'),
@@ -72,7 +79,7 @@ game: [
     meaning:'暂时保存一个现在还不能执行的指令。如果角色在有效期内恢复了行动条件，就执行一次，过期就丢掉。',
     example:'小蓝书还在下落，小满提前 60 毫秒按了跳。游戏把这次输入记了 100 毫秒，所以它一碰到地面就又跳了起来。',
     note:'这次保留的是按键。窗口太长，玩家早已改了主意，角色却可能自己跳起来。连按时还得约定保留哪一次。',
-    request:'只记录最近一次按下跳键的时刻，落地时距按下不超过 100 毫秒就跳一次。用过或超时立即清除。',
+    request:'只记录最近一次按下跳键的时刻，落地时距按下不超过 100 毫秒就跳一次。用过或超时立即清除。Add a 100 ms input buffer so early jump presses are not lost.',
     connect:'用「边界测试」找出按键刚好失效的那一刻', lesson:'14-1',
     keys:'跳早 跳早了 落地前起跳 连跳 跳跃缓冲 Jump Buffer', lab:'jump', see:['coyote-time','recovery-frames'], refs:['jump']
   },
@@ -175,6 +182,31 @@ game: [
     request:'普通拳挥空后，第 5 到第 7 帧不能转身、走动或再次出拳，第 8 帧起恢复这三种操作。',
     connect:'对照「动效」，看收尾动作怎样交代结果', lesson:'2-6',
     keys:'打空 挥空 取消 后摇时间', lab:'frames', see:['active-frames','hitstun'], refs:['recovery','stun']
+  },
+  {
+    "id": "anticipation",
+    "zh": "预备动作",
+    "en": "Anticipation",
+    "aliases": [
+      "预期动作",
+      "蓄力姿态"
+    ],
+    "question": "为什么小蓝书跳之前先蹲一下？",
+    "meaning": "主动作之前的姿态变化，让人提前看出下一步要发生什么。起跳前短暂下蹲，便是一个预备动作。",
+    "example": "两只小蓝书在同一时刻跳向同样高度，左边跳前没变化，右边先压低身体。逐帧对比，右边的主动作更容易预判。",
+    "note": "预备动作不是命中后停顿的顿帧。游戏里还要区分动作的可读性与操作延迟，不能为了一段动效任意延迟输入响应。",
+    "request": "增加简短的起跳预备姿态，保持两版起跳时机与高度一致。Add a short anticipation pose before the jump without delaying input response.",
+    "connect": "用「动效」看姿态怎样预告下一步",
+    "lesson": "2-6",
+    "keys": "起跳前 下蹲 蓄力 动画预告 跳跃力量感",
+    "lab": "anticipation",
+    "see": [
+      "startup-frames",
+      "hitstop"
+    ],
+    "refs": [
+      "anticipation"
+    ]
   }
 ],
 ux: [
@@ -338,7 +370,7 @@ interaction: [
     note:'能不能拖，是操作本身。看不看得出能拖，是线索的事。提示可以拖，还得给不方便拖动的人提供按钮。',
     request:'票样超过一页时，露出下一张的边缘并标注「左右翻看」。同时提供上页、下页按钮，到末页就收起下一张的提示。',
     connect:'对比「可供性」，能做什么和从哪看出来？', lesson:'3-3',
-    keys:'操作提示 可点击 拖动暗示 可供性 把手', lab:'find', see:['information-scent','focus-order'], refs:['sign','scent']
+    keys:'操作提示 可点击 拖动暗示 可供性 把手', lab:'find', see:['information-scent','focus-order','affordance'], refs:['sign','scent']
   },
   {
     id:'breadcrumbs', zh:'面包屑导航', en:'Breadcrumbs', aliases:['面包屑','Breadcrumb Navigation'],
@@ -419,6 +451,49 @@ interaction: [
     request:'编号失焦时检查是否为 4 位数字，错误说明与输入框关联。更正后撤下提示，提交时再核验编号是否有效。',
     connect:'从输入框的「状态」看，哪里要改，哪里能保留？', lesson:'3-4',
     keys:'表单校验 输入框报错 即时验证 格式检查', lab:'fields', see:['error-prevention','error-recovery'], refs:['errors','validation']
+  },
+  {
+    "id": "affordance",
+    "zh": "可供性",
+    "en": "Affordance",
+    "question": "有把手的门一定能打开吗？",
+    "meaning": "某个物体和使用者之间真实存在的行动可能性。例如一扇没锁的门让人打开，而看见的把手和文字只是帮助判断怎么操作的线索。",
+    "example": "两扇门的打开能力最初相同。一扇有提示，一扇没提示。锁住右门后，把手依然可见，但门不再能打开。",
+    "note": "意符（signifier）是可见线索，可供性是实际的行动可能性；它也取决于使用者的能力。不要用按钮外观代替功能。",
+    "request": "核对实际能做的动作以及提示是否清楚；锁住的门不能打开。Make the action discoverable with a clearer signifier.",
+    "connect": "回到「可供性」课文，区分能力与线索",
+    "lesson": "3-3",
+    "keys": "门把手 看起来能按 能否打开 操作可能性",
+    "lab": "affordance",
+    "see": [
+      "signifier",
+      "information-scent"
+    ],
+    "refs": [
+      "affordance",
+      "sign"
+    ]
+  },
+  {
+    "id": "semantic-zoom",
+    "zh": "语义缩放",
+    "en": "Semantic Zoom",
+    "question": "放大看板，为什么不该只是字变大？",
+    "meaning": "同一批信息随观察尺度变换表达方式：远看概况，中间看各服务，近看每个场景的结果和证据。普通缩放只改变大小。",
+    "example": "八个演练有五个通过、两个失败、一个未知。语义缩放时从总览到两组服务，再看到缺证据的场景。数据和时间范围始终相同。",
+    "note": "未知不是失败，也不是通过；合成演练数据不是生产 SLO。放大字体不能自动增加信息，语义缩放也不等同于普通页面钻取。",
+    "request": "放大总览时切换到服务和场景证据。Add semantic zoom so the dashboard reveals scenario-level evidence as I zoom in.",
+    "connect": "用「响应式布局」比较视野改变后的表达",
+    "lesson": "2-4",
+    "keys": "地图缩放 放大看板 缩放层级 场景证据 信息层级",
+    "lab": "semanticZoom",
+    "see": [
+      "progressive-disclosure",
+      "faceted-navigation"
+    ],
+    "refs": [
+      "zoom"
+    ]
   }
 ],
 logic: [
@@ -528,7 +603,7 @@ logic: [
     meaning:'「所有人都通过」的反例是名单里有一个人没通过。名单为空，根本不可能有这样的反例，于是这句话为真。这就叫空真。它并没有说一定有人参加。',
     example:'空数组执行 [].every(x => x >= 60) 得到 true，检查函数一次也没运行。再看逻辑里的「如果小满交了卷，那么她签了名」。只有交卷却没签名才会推翻它。小满没交卷，前提为假，这个蕴含式也就空真了。',
     note:'若要同时保证有人参加，必须另查人数。示例假定名单是逐项填好的普通数组。JavaScript 的 every 会跳过稀疏数组的空位。',
-    request:'先确认成绩数组已逐项填好。只有 scores.length > 0 且 scores.every(x => x >= 60) 时，才显示「全员通过」。空数组显示「尚无人参加」。',
+    request:'先确认成绩数组已逐项填好。只有 scores.length > 0 且 scores.every(x => x >= 60) 时，才显示「全员通过」。空数组显示「尚无人参加」。The check is vacuously true because the selected test set is empty. Require non-empty coverage before accepting it.',
     connect:'没有可选项时，「全选」该怎么显示？', lesson:'4-3',
     keys:'空列表 every 空数组 全部通过 全称量词 全称量化 没有反例 空集 蕴含 显示成功 什么都没做', lab:'truth', see:['existential-quantification','empty-state'], refs:['emptySet','every']
   },
@@ -541,6 +616,80 @@ logic: [
     request:'在填完整的分数列表中，至少有一项达到 60 分才点亮「有人及格」。零人、全部不及格和一人及格分别验证。',
     connect:'用「边界测试」比较零个和一个符合条件的例子', lesson:'14-1',
     keys:'some 至少一个 有人通过 存在性 数组', lab:'truth', see:['vacuously-true','safety'], refs:['some','every','emptySet']
+  },
+  {
+    "id": "backpressure",
+    "zh": "背压",
+    "en": "Backpressure",
+    "aliases": [
+      "反压"
+    ],
+    "question": "下游处理不过来，上游还要不断发吗？",
+    "meaning": "消费能力有限时，把约束反馈给生产者，让它少发或暂缓发送。仅报告剩余容量或快速拒绝，不等于上游已经减速。",
+    "example": "库存每轮只能处理三项，订单想发八项。无控制时队列最多十二项，塞满就拒绝；有额度控制时只发能进入队列的工作，其余暂缓产生。",
+    "note": "模拟生产者可以暂停，实际外部请求未必能停。服务端还要保护并发和队列，调用方需执行反馈，跨多层传导并隔离不相关的业务。",
+    "request": "消费者落后时按可用额度发，不无限堆积或重试。Propagate backpressure upstream when consumers fall behind.",
+    "connect": "在「并行」任务中比较处理能力与等待",
+    "lesson": "11-5",
+    "keys": "队列堆积 消费跟不上 SDK RPC 跨服务 处理额度",
+    "lab": "backpressure",
+    "see": [
+      "goodput",
+      "starvation"
+    ],
+    "refs": [
+      "pressure",
+      "goodput"
+    ]
+  },
+  {
+    "id": "hysteresis",
+    "zh": "滞回",
+    "en": "Hysteresis",
+    "aliases": [
+      "迟滞",
+      "滞环"
+    ],
+    "question": "温度一直在阈值附近，风扇为什么反复开关？",
+    "meaning": "某个输入值的输出和系统此前的状态有关。打开与关闭采用不同阈值，便可避免在临界点反复切换。",
+    "example": "两个风扇都从关闭开始，A 到 25℃开启、低于 25℃关闭；B 到 26℃开启、到 24℃关闭。在 25℃附近抖动时，B 可能保持原来状态。",
+    "note": "滞回不是纯时间延迟。同样的 25℃，从 27℃下降时 B 开着，从 23℃升上来时 B 关着；阈值带过宽也可能令响应变慢。",
+    "request": "设独立的扩容和缩容阈值，避免临界点抖动。Add hysteresis to prevent autoscaling from flapping near the threshold.",
+    "connect": "用「边界测试」验证打开和关闭的两个阈值",
+    "lesson": "14-1",
+    "keys": "扩缩容抖动 告警恢复 温控 不同阈值",
+    "lab": "hysteresis",
+    "see": [
+      "backpressure",
+      "goodput"
+    ],
+    "refs": [
+      "hysteresis"
+    ]
+  },
+  {
+    "id": "goodput",
+    "zh": "有效吞吐量",
+    "en": "Goodput",
+    "aliases": [
+      "有效吞吐"
+    ],
+    "question": "网关少发七百个请求，用户成功得更多了吗？",
+    "meaning": "单位时间内正确完成且在用户可接受时限内的工作量。快速拒绝、错误响应、超时后才完成的操作不算用户有效完成。",
+    "example": "每秒一千个订单，库存每秒只能完成三百个。只在库存拒绝时，一千个抵达；网关根据反馈只放三百个时，库存少收七百个，但两种情况下有效完成都为三百。",
+    "note": "模型固定需求、无等待或重试且准入后按时完成。真实系统中的拒绝成本和排队可能影响有效吞吐；网络领域还常按净有效数据速率定义 goodput，需说明口径。",
+    "request": "分别度量原始需求、下游调用和按时正确完成数量。When we moved rejection upstream, downstream attempts fell, but goodput stayed flat.",
+    "connect": "用「累计数」核对请求和有效完成数量",
+    "lesson": "15-4",
+    "keys": "过载保护 QPS 压测 成功吞吐 拒绝前移 用户完成率",
+    "lab": "goodput",
+    "see": [
+      "backpressure",
+      "graceful-degradation"
+    ],
+    "refs": [
+      "goodput"
+    ]
   }
 ]
 }

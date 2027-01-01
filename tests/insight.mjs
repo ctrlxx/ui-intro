@@ -7,7 +7,7 @@ import { output } from '../build.mjs'
 const web='http://book.test/ui-intro/'
 const root=new URL('../',import.meta.url)
 const file=new URL(output,root).href
-const browser=await chromium.launch({channel:'chrome'})
+const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox'] }:{channel:'chrome'})
 const original={
   'Coyote Time':['土狼时间','离地宽容时间','郊狼时间'],
   Hitstop:['顿帧','打击停顿'], 'Impact Frame':['冲击帧','爆发帧'],
@@ -90,7 +90,8 @@ async function catalog(width,offline){
   await p.locator('.volume[href="#insight"]').press('Enter')
   await p.waitForSelector('.ix-card')
   const entries=await p.evaluate(()=>window.insightBook.entries)
-  assert.equal(entries.length,48)
+  assert(entries.length>=54)
+  assert.equal(new Set(entries.map(e=>e.id)).size,entries.length)
   for(const [english,aliases] of Object.entries(original)){
     const e=entries.find(e=>e.en===english)
     assert(e,english)
@@ -98,7 +99,7 @@ async function catalog(width,offline){
   }
   for(const field of ['game','ux','interaction','logic']){
     await p.locator(`[data-ix-field="${field}"]`).press('Space')
-    assert.equal(await p.locator('.ix-card').count(),12)
+    assert.equal(await p.locator('.ix-card').count(),entries.filter(e=>e.field===field).length)
   }
   await p.click('[data-ix-field=""]')
   const local=p.locator('#ix-query')
@@ -184,7 +185,7 @@ async function catalog(width,offline){
   assert.deepEqual(after.answers,saved.answers)
   assert.equal(after.last,'8-1')
   await close()
-  console.log(width+' px · '+(offline?'断网单文件':'网页')+' · 12/12 原词、48 条图解、'+terms.length+' 个中英文名和别名、'+scenes.length+' 个场景、课文互链与旧存档通过')
+  console.log(width+' px · '+(offline?'断网单文件':'网页')+' · 12/12 原词、'+entries.length+' 条图解、'+terms.length+' 个中英文名和别名、'+scenes.length+' 个场景、课文互链与旧存档通过')
 }
 
 async function slowPage(reduce){
@@ -363,6 +364,36 @@ async function examples(){
   assert.match(await chart(),/everytrue.*somefalse.*及格false/)
   await choose('都及格')
   assert.match(await chart(),/everytrue.*sometrue.*及格true/)
+  await start('anticipation')
+  await range.press('ArrowRight')
+  assert.match(await status(),/先下蹲/)
+  await range.press('ArrowRight')
+  await range.press('ArrowRight')
+  assert.match(await status(),/同一帧起跳/)
+  await start('affordance')
+  await choose('已锁')
+  await choose('尝试打开')
+  assert.match(await status(),/右门被锁住/)
+  await choose('没锁')
+  assert.match(await status(),/两扇门都真的能开/)
+  await start('semantic-zoom')
+  await range.press('End')
+  assert.match(await status(),/地域切换没有足够证据/)
+  await choose('普通放大')
+  assert.match(await status(),/没有新增场景证据/)
+  await start('backpressure')
+  assert.match(await status(),/11 项到达后被拒绝/)
+  await choose('有额度才发')
+  assert.match(await status(),/暂缓 11 项/)
+  await start('hysteresis')
+  assert.match(await status(),/A 开，B 开/)
+  await choose('23→25')
+  assert.match(await status(),/A 开，B 关/)
+  await start('goodput')
+  await choose('入口按反馈准入')
+  assert.match(await status(),/少了 700 次\/秒下游调用；有效吞吐仍是 300 次\/秒/)
+  await choose('重来')
+  assert.match(await status(),/拒绝 700 次/)
   await close()
   console.log('跳早跳晚、顿帧与冲击帧、收藏回滚、披露与入口、模态焦点、活性、读写时序和空真通过')
 }

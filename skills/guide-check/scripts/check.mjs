@@ -46,7 +46,9 @@ function checkInsight({insight,insightIndex,terms},routes,names) {
     const expect=(ok,msg)=>requireThat(ok,'Insight / '+e.id+' · '+msg)
     expect(/^[a-z][a-z0-9-]*$/.test(e.id) && fields[e.field]?.name,'无效地址或领域')
     expect(['zh','en','question','meaning','example','request','note','keys','lab'].every(k=>text(e[k])),'词条内容不完整')
-    expect(!names.has(e.zh) && routes.has(e.lesson),'与原书重名或没有对应课文')
+    // 同名的课内概念可有独立 Insight 实验，但必须明确连接到同一英文名和原小节。
+    const sameCourse = terms.some(([zh,en,,id])=>zh===e.zh && en===e.en && id===e.lesson)
+    expect((!names.has(e.zh)||sameCourse) && routes.has(e.lesson),'与原书重名但未链接原词，或没有对应课文')
     expect(text(e.connect) && terms.some(([name,,,id])=>id===e.lesson && e.connect.includes('「'+name+'」')),
       '互链提示中的术语应来自对应课文')
     expect(e.aliases.every(text),'空别名')
