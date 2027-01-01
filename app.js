@@ -396,7 +396,7 @@ function library(notes){
    ${notes&&rows.length?`<button data-do="export">${icon('download',17)}导出笔记</button>`:''}</div>
    ${rows.length?rows.map(l=>`<div class="shelf-item"><a href="#${l.id}"><small>${slug(l)}　${l.ch.title}</small><h3>${l.title}</h3>${notes?`<p>${safe(state.notes[l.id])}</p>`:''}</a>
     ${!notes?`<button aria-label="取消收藏 ${l.title}" data-remove="${l.id}">${icon('bookmark')}</button>`:''}</div>`).join(''):`<div class="empty">${icon(notes?'note':'bookmark',35)}<p>${notes?'在每节的「动手练一练」里写下第一条笔记吧。':'读到喜欢的内容时，点一下标题上方的「收藏」。'}</p><a href="#chapters" class="action">去逛目录 ${icon('right')}</a></div>`}
-   <p class="muted">${persist?'阅读记录、答题、收藏与笔记只保存在当前浏览器。':'本浏览器未开启本地存储，记录会在刷新后消失。'}</p>${foot()}</div>`
+   <p class="muted">${persist?'学习进度、所选答案、收藏清单和笔记正文只保存在当前浏览器。':'本浏览器未开启本地存储，记录会在刷新后消失。'}</p>${foot()}</div>`
 }
 // 中英文名称、别名优先。省略空格和连字符也能查，正文可用几个场景词合查。
 function insightScore([id,zh,en,aliases,,field],query){

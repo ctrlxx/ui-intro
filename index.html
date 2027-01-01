@@ -130,7 +130,7 @@
     const bookAnalyticsRef = 'mvaygfgcovvmbymdwxns'
     if(/^[a-z0-9]{20}$/.test(bookAnalyticsRef) && location.origin==='https://ui.czk.ai' && self===top){
       // 和阅读器一同就绪，不等封面大图。统计模块失败也不阻塞阅读。
-      window.bookStyles.then(()=>import('./analytics.js?v=2'))
+      window.bookStyles.then(()=>import('./analytics.js?v=3'))
         .then(m=>m.start(bookAnalyticsRef)).catch(()=>{})
     }
   </script>
