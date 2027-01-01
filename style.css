@@ -578,4 +578,23 @@ dialog:has(#filter){margin-top:min(10vh,80px)}
  .tools a,.tools>button{width:35px}
  .dialog-head{gap:4px}.dialog-head h2{font-size:18px}
 }
+.tools .listen{width:auto;height:38px;flex:none;padding:0 12px;background:var(--marker);color:#191a1b;border:1.6px solid;border-radius:24px;box-shadow:2px 2px var(--shadow);font-weight:750;font-size:15px}
+.listen span{font:14px system-ui}
+.listen:active{transform:translate(1px,2px);box-shadow:none}
+.listen:disabled{cursor:progress;opacity:.65}
+/* 聚焦固定栏里的播放键时，抵消正文为顶栏预留的滚动间距。 */
+.topbar:has(.listen) :is(button,a){scroll-margin-top:-98px}
+.listen~.search{width:38px;padding:0;justify-content:center;background:none;border:none}
+.listen~.search :is(span,kbd){display:none}
+@media(max-width:940px) and (min-width:721px){
+ .topbar:has(.listen) nav{display:none}.listen~.menu{display:block}
+}
+@media(max-width:535px){
+ :root:not(.playing) .topbar:has(.listen) .brand{font-size:0;gap:0}
+ .tools .listen{padding:0 8px;font-size:14px}
+}
+@media(max-width:359px){
+ .tools .listen{font-size:13px;padding:0 4px}
+ .listen span{font-size:11px}
+}
 :root{--book-ready:1}

@@ -92,7 +92,7 @@ document.addEventListener('error',finishArt,true)
 // 网页先用轻量目录。离线版已有完整正文，直接复用同步阅读路径。
 if (!window.addChapter) window.addChapter = ({key,lessons})=>{ window.book[key]=lessons }
 const requests = new Map()
-const styleReady={'labs.css':'--labs-ready','agents.css':'--agents-ready','insight/style.css':'--insight-ready'}
+const styleReady={'labs.css':'--labs-ready','agents.css':'--agents-ready','insight/style.css':'--insight-ready','player.css':'--player-ready'}
 function loadResource(src){
   if(!requests.has(src)){
     const css=src.endsWith('.css')
@@ -417,6 +417,7 @@ function insightScore([id,zh,en,aliases,,field],query){
 let stopSearch
 panel.addEventListener('close',()=>{if(!panel.open)stopSearch?.()})
 function modal(title,body){
+  player?.pause()
   stopSearch?.()
   panel.innerHTML=`<div class="dialog-head"><h2 id="panel-title">${title}</h2>${themePicker()}<button aria-label="关闭" data-do="close">${icon('close')}</button></div>${body}`
   syncTheme()
@@ -493,9 +494,31 @@ function search(){
     if(e.key==='Escape'){e.preventDefault();panel.close()}
   }
 }
-let navigation=0
+let navigation=0, player
+function offerPlayer(){
+  const button=document.createElement('button')
+  button.className='listen'
+  button.innerHTML='<span aria-hidden="true">▶</span> 播放'
+  button.title='从这里开始朗读'
+  $('.tools').prepend(button)
+  button.onclick=async()=>{
+    button.disabled=true
+    try{
+      if($('#book-sources'))await Promise.all(['player.css','player.js'].map(loadResource))
+      if(!button.isConnected||panel.open)return
+      player??=window.createPlayer({main,icon,lessons:classes.map(l=>l.id),entries:insightIndex.map(([id])=>'insight/'+id)})
+      player.start()
+    }catch{
+      player?.exit()
+      requests.delete('player.js')
+      toast('播放器未能打开，请再试一次')
+    }finally{button.disabled=false}
+  }
+  player?.ready()
+}
 async function route(){
   const visit=++navigation
+  player?.leave(location.hash.slice(1).split('?')[0])
   delete main.dataset.page
   if(panel.open)panel.close()
   if(typeof unmount==='function')unmount()
@@ -530,6 +553,7 @@ async function route(){
       try{await (insight?loadInsight():loadChapter(current.ch))}
       catch{
         if(!active())return
+        player?.exit()
         waiting??=waitingPage(article,insight)
         waiting.classList.add('failed')
         article.removeAttribute('aria-busy')
@@ -561,6 +585,8 @@ async function route(){
   }else if(current)main.dataset.page=current.id
   else if(page==='notes'||page==='saved')main.dataset.page='library'
   else main.dataset.page=topicFor(page)?.id||(['chapters','index'].includes(page)?page:'home')
+  if(current||$('.ix-entry',main))offerPlayer()
+  else player?.exit()
 }
 function updateMeter(){
   $('#meter').style.width=(current?.mount?Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))*100:0)+'%'

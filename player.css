@@ -1,0 +1,65 @@
+/* 只在打开播放器后使用。纸色、墨线和黄色记号笔跟随小百科外观。 */
+.playing{scroll-padding-bottom:var(--player-space)}
+.playing body{padding-bottom:var(--player-space)}
+.playing .tools .listen{display:none}
+.playing #notice{bottom:var(--player-space)}
+.playing article :is(h1,h2,h3,p,figcaption):not(#demo *,.ix-lab *){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.playing article a{-webkit-touch-callout:default}
+.playing .reading-now{position:relative}
+.playing .reading-now:not(figure)::before{content:"";position:absolute;left:-12px;top:.15em;bottom:.15em;width:4px;border-radius:5px;background:var(--blue)}
+.playing figure.reading-now{outline:2px solid var(--blue);outline-offset:5px;border-radius:17px}
+::highlight(read-along){background-color:var(--marker);color:#191a1b}
+@supports not selector(::highlight(read-along)){
+ .reading-now:not(figure){background-color:var(--selected,#e6ebff)}
+}
+.player{
+  position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:7;
+  width:min(480px,calc(100% - 24px));padding:3px 12px 10px;border:1.8px solid var(--edge);
+  background:var(--surface);color:var(--ink);border-radius:22px;box-shadow:3px 4px var(--shadow),0 6px 24px #10163424;
+  font-weight:650;line-height:1.4;font-size:14px
+}
+.player button,.player-speed,.player-top,.player-keys{display:flex;align-items:center;justify-content:center;gap:4px}
+.player button,.player-speed{min-width:42px;min-height:42px;border-radius:24px;flex:none}
+.player button:focus-visible,.player-speed:focus-within{outline:3px solid var(--focus);outline-offset:0}
+.player button:disabled{opacity:.34;cursor:default}
+.player button:enabled:active{transform:translateY(1px)}
+.player-top{color:var(--grey);border-bottom:1px dashed var(--rule);margin-bottom:8px}
+.player-top button{padding:0 7px}
+.player-status{display:flex;align-items:center;gap:7px;margin-right:auto;padding-left:6px;color:var(--blue);font-size:14px}
+.player-status::before{content:"";width:7px;height:7px;flex:none;background:currentColor;border-radius:50%}
+.player-keys{display:grid;grid-template-columns:1fr 1fr auto 1fr 1fr;gap:6px}
+.player-keys button{justify-self:center;min-width:46px;min-height:46px}
+.player [data-play=sound]{justify-self:start}
+.player [data-play=sound][aria-pressed=true]{color:var(--blue);background:var(--selected,#e6ebff)}
+.player.is-retry [data-play=sound]{flex-direction:column;gap:0;font-size:10px}
+.player.is-retry [data-play=sound]::after{content:"重试"}
+.player [data-play=prev] svg{transform:scaleX(-1)}
+.player [data-play=pause]{
+  color:#191a1b;background:var(--marker);border:1.7px solid;box-shadow:2px 2px var(--shadow);
+  height:50px;width:64px;gap:2px;font-size:15px;font-weight:800
+}
+.player.is-lab [data-play=pause]{width:84px}
+.player-speed{justify-self:end;position:relative;color:var(--ink)}
+.player-speed select{padding:0 16px 0 4px;text-align:center;appearance:none;background:none;border:none;outline:none;height:44px;cursor:pointer;font-weight:700;font-size:16px}
+.player-speed svg{position:absolute;right:0;pointer-events:none}
+.is-boost .player-speed:after{content:"2×";position:absolute;inset:0;border-radius:22px;background:var(--blue);color:var(--inverse);display:grid;place-items:center;font-size:16px}
+@media(hover:hover){
+ .player button:enabled:not([data-play=pause]):hover,.player-speed:hover{background:var(--selected,#e6ebff);color:var(--blue)}
+ .player [data-play=pause]:hover{box-shadow:2px 3px var(--shadow)}
+}
+@media(max-width:490px){
+ .player{width:calc(100% - 20px);bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:1px 7px 9px;font-size:13px}
+ .player-top{gap:0;margin-bottom:6px}
+ .player-status{font-size:13px;gap:5px}
+ .player-top button{padding:0 5px}
+ .player-keys{gap:0}
+ .player-speed select{padding-left:0}
+}
+@media(max-width:369px){
+ .player-status{font-size:12px;padding-left:3px}
+ .player-status::before{display:none}
+ .player-top button{padding:0 3px;gap:1px}
+ .player-keys button{min-width:40px}
+ .player.is-lab [data-play=pause]{width:72px}
+}
+:root{--player-ready:1}
