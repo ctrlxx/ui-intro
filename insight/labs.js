@@ -625,7 +625,47 @@ window.insightLab=(root,entry,art)=>{
     })
   }
 
-  const labs={anticipation,affordance,semanticZoom,backpressure,hysteresis,goodput,jump,height,impact,boxes,dodge,frames,results,dates,disclose,find,latency,fallback,save,panels,fields,progress,queue,order,race,truth}
+  function squashStretch(){
+    show('同一条弹跳路线，两种形状','教学示意 · 两版球的下缘沿相同路径移动，右球在下落、碰地、反弹时改变形状。拖动帧和变形强度；宽高乘积保持不变。',[
+      slider('弹跳帧',0,4,1,0,'帧'),slider('变形强度',0,100,20,80,'%')],(frame,intensity)=>{
+      const bottom=[70,103,129,97,63][frame],radius=17,stretch=1+([0,.42,-.42,.32,0][frame])*intensity/100
+      const ry=radius*stretch,rx=radius/stretch
+      const ball=(x,rx,ry,fill)=>`<ellipse cx="${x}" cy="${bottom-ry}" rx="${rx}" ry="${ry}" fill="${fill}" stroke-width="2"/>`
+      return [picture(176,label(83,16,'固定圆形',14)+label(255,16,'挤压与拉伸',14)+
+        '<path d="M12 129H159M181 129H328" stroke-dasharray="4 3" stroke-width="2"/>'+ball(83,17,17,lilac)+ball(255,rx,ry,mint)+
+        label(170,148,['准备','下落','碰地','反弹','最高点'][frame],14)+label(170,169,'右球宽 '+(2*rx).toFixed(1)+' · 高 '+(2*ry).toFixed(1)+'（示意单位）',12)),
+        frame===2&&intensity?'右球碰地时变宽、变矮，宽高乘积不变，容易表现柔软。':frame===1||frame===3? '同样的下缘位置，右球可沿运动方向拉长。':'球复原成圆形；把帧拖到 2 看碰地变形。']
+    })
+  }
+  function staleRevalidate(){
+    show('过期的公告，先展示还是等待？','模拟缓存 max-age=10 秒，可额外陈旧 5 秒（10 ≤ age < 15）。假定后台验证成功且花 3 秒，新版本可供后续请求；当前返回的旧响应不会自己更新。',[
+      pick('策略',['过期就等','SWR 先旧后验'],1),slider('请求时缓存年龄',0,20,1,12,'秒'),slider('请求后经过',0,3,1,0,'秒')],(swr,age,time)=>{
+      const fresh=age<10,stale=!fresh&&swr&&age<15,done=time>=3
+      const now=fresh?'旧版 · 仍新鲜':stale?'旧版 · 已过期':done?'新版公告':'等待验证'
+      const next=fresh?'无需再验证':done?'新版可用':'验证中…'
+      return [picture(159,label(170,20,'缓存年龄 '+age+' 秒 · 请求后 '+time+' 秒',13)+
+        box(10,36,156,75,fresh||stale||done?mint:cream)+box(174,36,156,75,!fresh&&done?mint:lilac)+
+        label(88,59,'本次请求',14)+label(88,87,now,13)+label(252,59,'后台 / 缓存',14)+label(252,87,next,13)+
+        label(170,132,'本次首响应：'+(fresh||stale?'立即（模拟 0 秒）':'3 秒'),14)+label(170,153,stale?'返回的旧响应已结束，不保证自刷新':fresh?'缓存仍在新鲜期':'本次请求等待再验证',11)),
+        fresh?'缓存仍新鲜，两个策略都可以立即返回。':stale?(done?'后台验证已完成；后续请求可以获取新版，本次返回仍是旧版。':'SWR 先返回可容忍的旧版，验证在后台进行。'):(done?'验证完成，本次请求现在拿到新版。':'不允许返回旧内容，本次请求等待 3 秒的验证。')]
+    })
+  }
+  function coordinatedOmission(){
+    show('服务暂停，哪些本该发出的请求消失了？','教学模拟 · 10 个原计划到达点（0–900 ms，每 100 ms 一项）。暂停结束后能并行完成，每次额外耗时 10 ms。等待型发压器跳过之前请求未返回的计划点；不是实际压测。',[
+      pick('发压方式',['等前一项返回','按计划独立到达']),slider('暂停结束时刻',100,700,100,500,'毫秒')],(open,pause)=>{
+      let lastEnd=-1,rows=[]
+      for(let t=0;t<1000;t+=100){if(!open&&t<lastEnd){rows.push(null);continue}const end=Math.max(pause,t)+10;rows.push(end-t);lastEnd=end}
+      const observed=rows.filter(v=>v!==null),slow=observed.filter(v=>v>100).length
+      const bars=rows.map((v,i)=>{const x=15+32*i;if(v===null)return box(x,77,24,57,cream,3)+label(x+12,108,'—',14)
+        const h=v*.115;return box(x,134-h,24,h,v>100?sun:mint,2)+label(x+12,Math.max(46,130-h),String(v),11)})
+      return [picture(200,label(170,18,'计划到达 10 · 已记录 '+observed.length,15)+label(170,39,'延迟 ms · 超 100 ms：'+slow+' / '+observed.length,13)+
+        bars.join('')+'<path d="M12 134H329" stroke-width="1"/>'+rows.map((_,i)=>label(27+32*i,152,String(i*100),10)).join('')+
+        label(170,175,'计划到达时刻 ms · — 表示未发送',12)+label(170,192,'缺少的样本 '+(10-observed.length),12)),
+        open?'保留了全部 10 个计划到达；'+slow+' 个等待超过 100 ms。':'等待上一请求返回导致少发 '+(10-observed.length)+' 个计划请求。观测到 '+observed.length+' 个，其中 '+slow+' 个超过 100 ms。']
+    })
+  }
+
+  const labs={squashStretch,staleRevalidate,coordinatedOmission,anticipation,affordance,semanticZoom,backpressure,hysteresis,goodput,jump,height,impact,boxes,dodge,frames,results,dates,disclose,find,latency,fallback,save,panels,fields,progress,queue,order,race,truth}
   labs[entry.lab]()
 }
 })()

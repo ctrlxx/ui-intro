@@ -6,7 +6,7 @@ import { output } from '../build.mjs'
 
 const root=new URL('../',import.meta.url)
 const web='http://book.test/ui-intro/'
-const browser=await chromium.launch({channel:'chrome'})
+const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{channel:'chrome'})
 const button=name=>'[data-play="'+name+'"]'
 
 function fakeSpeech(){
@@ -376,6 +376,24 @@ async function gestures(offline){
   await key('forward')
   await ready('insight/input-buffering')
   assert.equal(await rate(),1.25)
+  // 新增的多滑块图解也必须隔离阅读器长按加速和翻页手势。
+  await p.evaluate(()=>location.hash='insight/squash-and-stretch')
+  await ready('insight/squash-and-stretch')
+  await p.waitForTimeout(350)
+  await p.evaluate(()=>{for(let i=0;i<20&&!document.querySelector('.ix-lab.reading-now');i++)document.querySelector('[data-play=next]').click()})
+  await p.waitForSelector('.ix-lab.reading-now')
+  await p.waitForTimeout(350)
+  const frame=p.locator('.ix-controls input[type=range]').first()
+  const frameBox=await frame.boundingBox()
+  await event('Start',frameBox.x+frameBox.width*.62,frameBox.y+frameBox.height/2)
+  await p.waitForTimeout(465)
+  assert(!await p.locator('.is-boost').count())
+  await event('Move',frameBox.x+frameBox.width*.93,frameBox.y+frameBox.height/2)
+  await event('End')
+  assert(Number(await frame.inputValue())>0)
+  assert(await p.isVisible('.ix-lab.reading-now'))
+  assert.equal(await p.evaluate(()=>location.hash),'#insight/squash-and-stretch')
+  assert.equal(await p.inputValue('.player select'),'1.25')
   await key('exit')
   await swipe(10,600,210)
   assert(await p.evaluate(()=>scrollY>0&&!speechSynthesis.active))

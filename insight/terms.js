@@ -12,6 +12,8 @@ const apg = (title,path) => ['W3C · '+title+' Pattern', 'https://www.w3.org/WAI
 const java = (title,path) => ['Java Tutorials · '+title, 'https://docs.oracle.com/javase/tutorial/essential/concurrency/'+path+'.html']
 const array = method => ['MDN · Array.prototype.'+method+'()', 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/'+method]
 const refs = {
+  swr:['RFC 5861 · HTTP Cache-Control Extensions for Stale Content','https://www.rfc-editor.org/rfc/rfc5861.html#section-3'],
+  omission:['HdrHistogram · Correcting for Coordinated Omission','https://github.com/HdrHistogram/HdrHistogram/blob/master/README.md'],
   anticipation:["Adobe · 12 Principles of Animation", "https://www.adobe.com/creativecloud/animation/discover/principles-of-animation.html"],
   zoom:["Bederson & Hollan · Pad++ (CHI 1995)", "https://chi1995.acm.org/proceedings/shortppr/bbb_bdy.htm"],
   pressure:["Reactive Streams · JVM Specification", "https://github.com/reactive-streams/reactive-streams-jvm#specification"],
@@ -207,6 +209,30 @@ game: [
     "refs": [
       "anticipation"
     ]
+  },
+  {
+    "id": "squash-and-stretch",
+    "zh": "挤压与拉伸",
+    "en": "Squash and Stretch",
+    "aliases": [
+      "压扁拉伸"
+    ],
+    "question": "同一个球落地，为什么右边看起来更有弹性？",
+    "meaning": "用形状的收扁与拉长表现重量、速度或弹性。球接触地面时变扁，快速移动时沿运动方向拉长，使动作更容易读懂。",
+    "example": "两只球的下缘走同一条路线、落地时刻也相同；左边始终是圆，右边下落时拉长、接触地面时变扁，再回到原状。试逐帧看差别。",
+    "note": "变形不是让球忽大忽小。常保持体积大致不变；本图是二维面积等比示意，不是物理软体仿真。刚硬物体不宜过度变形。",
+    "request": "球落地时压扁、反弹时拉长，保留大致体积，不改轨迹或时间。Add squash and stretch to the bounce while preserving the ball’s volume.",
+    "connect": "用「动效」观察形状变化如何讲述动作",
+    "lesson": "2-6",
+    "keys": "弹跳 软弹性 挤压 变形 动画重量感 果冻",
+    "lab": "squashStretch",
+    "see": [
+      "anticipation",
+      "impact-frame"
+    ],
+    "refs": [
+      "anticipation"
+    ]
   }
 ],
 ux: [
@@ -329,6 +355,31 @@ ux: [
     request:'柜满时保留已填内容，让读者改选后重试。若提交超时，先按原预约号查结果，确认未生效再允许重交。',
     connect:'重试前认识「幂等」，避免同一件事办两遍', lesson:'11-6',
     keys:'出错重试 异常恢复 表单丢失 回滚 超时', lab:'dates', see:['error-prevention','optimistic-ui'], refs:['heuristics','errors']
+  },
+  {
+    "id": "stale-while-revalidate",
+    "zh": "陈旧内容后台再验证",
+    "en": "Stale-While-Revalidate",
+    "aliases": [
+      "SWR",
+      "先旧后验"
+    ],
+    "question": "图书列表过期了，应该白屏等三秒吗？",
+    "meaning": "HTTP 缓存的一种策略：在允许的陈旧时间窗内，缓存可以先把已过期的版本返回，并在后台尝试再验证。之后的请求可以获得重新验证后的内容。",
+    "example": "图书馆公告缓存 10 秒，可额外陈旧 5 秒。第 12 秒访问时可立即拿到旧公告，后台验证花 3 秒，后续请求才读取更新的版本；不允许陈旧返回时，这次访问就要等验证。",
+    "note": "这不是把当前页面自动更新的承诺，也不是无限期使用旧数据。支付金额、交易状态等不适合随便容忍陈旧；超出允许窗口时本模型等待验证。实际 304 也可能使同一版本恢复新鲜，无须更换。",
+    "request": "为可容忍短时旧数据的公告启用 max-age=10, stale-while-revalidate=5；测量首次返回和后台验证完成时间。Serve a bounded stale response while revalidating in the background.",
+    "connect": "用「时效性」判断材料可否暂时沿用",
+    "lesson": "15-2",
+    "keys": "缓存过期 后台刷新 先展示旧数据 HTTP Cache-Control 列表加载",
+    "lab": "staleRevalidate",
+    "see": [
+      "perceived-latency",
+      "graceful-degradation"
+    ],
+    "refs": [
+      "swr"
+    ]
   }
 ],
 interaction: [
@@ -689,6 +740,31 @@ logic: [
     ],
     "refs": [
       "goodput"
+    ]
+  },
+  {
+    "id": "coordinated-omission",
+    "zh": "协调遗漏",
+    "en": "Coordinated Omission",
+    "aliases": [
+      "协同遗漏"
+    ],
+    "question": "服务卡住时，压测为什么反而少记录了慢请求？",
+    "meaning": "当测量程序等待上一请求完成才继续发出下一请求时，系统越慢，原本应到达的请求越可能没被发送或记录。样本会偏向较快的一段，漏掉本应遭遇长等待的工作。",
+    "example": "计划每 100 毫秒有一个新请求，共 10 个。服务暂停到 500 毫秒。等待前一请求返回的压测器少发了多个请求；定时到达的模拟则保留这段时间的需求，记录它们直到完成的延迟。",
+    "note": "数据是简化的固定到达计划和暂停模型，不代表真实压测结果。封闭循环适合部分真实用户模型；若要模拟独立到达的负载，应按目标到达节奏测量，记录排队和未发出的需求。统计修正也要有合理预期间隔，不能凭空补齐任意数据。",
+    "request": "同时记录计划到达、实际发送和完成时间，确认服务停顿时没有悄悄少采样。Check for coordinated omission when measuring latency under a fixed arrival schedule.",
+    "connect": "用「采样」检查停顿期间哪些工作没被观察到",
+    "lesson": "6-1",
+    "keys": "压测 P99 尾延迟 请求不发 封闭环 开放环 采样偏差 卡顿",
+    "lab": "coordinatedOmission",
+    "see": [
+      "goodput",
+      "response-time",
+      "backpressure"
+    ],
+    "refs": [
+      "omission"
     ]
   }
 ]
