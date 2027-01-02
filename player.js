@@ -13,7 +13,7 @@ function readingOrder(article){
       nodes.push({node,start:text.length})
       text+=node.data
     }
-    // 一句话可能跨过粗体、代码或链接。用 Range 标出同一句，避免重建段落。
+    // 句子和词都可能跨过粗体、代码或链接。用同一份 UTF-16 偏移表，不重建段落。
     function point(offset,end=false){
       const {node,start}=nodes.findLast(n=>end?n.start<offset:n.start<=offset)
       return [node,offset-start]
@@ -30,10 +30,14 @@ function readingOrder(article){
         }
         const phrase=line.slice(from,to)
         if(phrase.trim()){
-          const range=document.createRange()
-          range.setStart(...point(match.index+from))
-          range.setEnd(...point(match.index+to,true))
-          cues.push({block,el,range,text:phrase})
+          const base=match.index+from
+          const rangeFor=(start,end)=>{
+            const range=document.createRange()
+            range.setStart(...point(base+start))
+            range.setEnd(...point(base+end,true))
+            return range
+          }
+          cues.push({block,el,range:rangeFor(0,phrase.length),rangeFor,text:phrase})
         }
         from=to
       }
@@ -59,69 +63,134 @@ function readingOrder(article){
   return cues
 }
 
-// 一次只保留一句的计时器或朗读。换速、暂停、静音共用字符位置，不依赖引擎实现 pause/resume。
-function narrate(text,offset,rate,muted,done,failed){
+// 只为正在读的短句分词。老浏览器保留英文单词和数字，汉字按字推进。
+let segmenter
+function wordsOf(text){
+  if(typeof Intl.Segmenter==='function'){
+    segmenter??=new Intl.Segmenter('zh-CN',{granularity:'word'})
+    return Array.from(segmenter.segment(text)).filter(w=>w.isWordLike)
+      .map(w=>({start:w.index,end:w.index+w.segment.length}))
+  }
+  return Array.from(text.matchAll(/[\p{Script=Latin}\p{N}]+|\p{L}/gu),m=>({start:m.index,end:m.index+m[0].length}))
+}
+
+// 原生词界有时包含逗号，有时只报起点。句界、空白和标点都不应点亮整句。
+function boundaryWord({text,words},first,e){
+  const start=first+e.charIndex
+  if(e.name==='sentence'||!Number.isInteger(e.charIndex)||e.charIndex<0||start>=text.length)return
+  if(Number.isInteger(e.charLength)&&e.charLength>0&&start+e.charLength<=text.length){
+    const part=text.slice(start,start+e.charLength)
+    const body=part.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')
+    if(!body)return
+    const at=start+part.indexOf(body)
+    if(words.length<2||at>words[0].start||at+body.length<words.at(-1).end)return {start:at,end:at+body.length}
+  }
+  return words.find(w=>w.start<=start&&start<w.end)
+}
+
+function chineseVoices(synth){
+  const voices=synth.getVoices()
+  const score=v=>(v.localService?4:0)+(/(?:^|[-_])(CN|Hans|SG)(?:[-_]|$)/i.test(v.lang)?2:0)+(v.default?1:0)
+  return {listed:voices.length,choices:voices.filter(v=>/^(zh|cmn)(-|_|$)/i.test(v.lang))
+    .sort((a,b)=>score(b)-score(a))}
+}
+
+// 同一时刻只有一个有效的短句。语音边界优先，缺失时按词首计时，不逐帧改写正文。
+function narrate(item,offset,rate,{quiet,alternate,starting,word,started,done,failed}){
+  const {text,words}=item
   const first=Math.floor(offset)
   const interval=Math.max(205,850/text.length)/rate
-  let since=null,position=offset,limit=text.length,utterance,timer,live=true
+  let since,position=offset,live=true,alarm,tick,synth,utterance
   function cursor(){
-    const elapsed=since===null?0:performance.now()-since
-    return Math.min(text.length-.01,limit,position+elapsed/interval)
+    const elapsed=since==null?0:performance.now()-since
+    return Math.min(text.length-.01,position+Math.max(0,elapsed)/interval)
   }
-  function stop(){
+  function estimate(advance=false){
+    if(!live)return
+    const at=cursor()
+    if(advance)word(words.findLast(w=>w.start<=at)||words[0])
+    const next=words.find(w=>w.start>at)
+    if(next)tick=setTimeout(estimate,Math.ceil((next.start-at)*interval),true)
+  }
+  function stop(cancel=true){
     const at=cursor()
     if(live){
       live=false
-      clearTimeout(timer)
-      // cancel 有可能同步触发旧的 error，也可能在下一句话的 start 之后才回调。
-      if(utterance)try{window.speechSynthesis.cancel()}catch{}
+      clearTimeout(alarm)
+      clearTimeout(tick)
+      synth?.removeEventListener?.('voiceschanged',voicesChanged)
+      // cancel 可能同步触发旧 error，也可能在下一句话的 start 之后才回调。
+      if(cancel&&utterance)try{synth.cancel()}catch{}
     }
     return at
   }
   function finish(){
     if(!live)return
-    live=false
-    clearTimeout(timer)
+    stop(false)
     done()
   }
-  function fail(reason){
-    if(live)failed(reason,stop())
+  function fail(reason,retry=true){
+    if(live)failed(reason,stop(),retry)
   }
-  if(muted||!/[\p{L}\p{N}]/u.test(text.slice(first))){
+  function begin(){
+    if(!live||since!=null)return
     since=performance.now()
-    timer=setTimeout(finish,(text.length-offset)*interval)
-  }else{
+    clearTimeout(alarm)
+    alarm=setTimeout(()=>fail('朗读超时'),6000+utterance.text.length*interval*2)
+    started()
+    estimate()
+  }
+  function boundary(e){
+    if(!live)return
+    const current=boundaryWord(item,first,e)
+    if(!current||current.start<position)return
+    begin()
+    clearTimeout(tick)
+    word(current)
+    // 先给下一次原生边界留出余量，只有事件中断才从该词继续估算。
+    position=current.start
+    since=performance.now()+Math.max(650/rate,(current.end-current.start)*interval*.65)
+    const next=words.find(w=>w.start>=current.end)
+    if(next)tick=setTimeout(estimate,Math.ceil(since-performance.now()+(next.start-position)*interval),true)
+  }
+  function voicesChanged(){choose(false)}
+  function choose(timeout){
+    if(!live||utterance)return
     try{
-      const synth=window.speechSynthesis
-      if(!synth||!window.SpeechSynthesisUtterance)throw Error()
-      const voices=synth.getVoices()
-      const chinese=voices.filter(v=>/^(zh|cmn)(-|_|$)/i.test(v.lang))
-      const voice=chinese.find(v=>v.localService&&/CN|Hans/i.test(v.lang))||
-        chinese.find(v=>v.localService)||chinese.find(v=>/CN|Hans/i.test(v.lang))||chinese[0]
-      // 有的浏览器第一次查询尚未列出语音，此时允许系统按 lang 选择。
-      if(voices.length&&!voice){fail('无中文语音');return stop}
+      const {listed,choices}=chineseVoices(synth)
+      if(!choices.length&&!timeout&&(listed||starting))return
+      clearTimeout(alarm)
+      synth.removeEventListener?.('voiceschanged',voicesChanged)
+      if(listed&&!choices.length)return fail('无中文语音',false)
+      // 换一个中文音色，只有一个或引擎不列出音色时交给系统按语言选择。
+      const voice=choices[alternate?1:0]
       utterance=new SpeechSynthesisUtterance(text.slice(first))
       if(voice)utterance.voice=voice
       utterance.lang=voice?.lang||'zh-CN'
       utterance.rate=rate
-      utterance.onstart=()=>{
-        if(!live)return
-        since=performance.now()
-        clearTimeout(timer)
-        timer=setTimeout(()=>fail('朗读超时'),6000+utterance.text.length*interval*2)
-      }
-      utterance.onboundary=e=>{
-        if(!live||!Number.isInteger(e.charIndex))return
-        // 英文缩写等常比同样字数的中文念得慢。有词长时，估算不越过当前词。
-        position=Math.max(position,first+e.charIndex)
-        limit=e.charLength>0?Math.max(position,first+e.charIndex+e.charLength):text.length
-        since=performance.now()
-      }
-      utterance.onend=finish
-      utterance.onerror=e=>fail(e.error==='not-allowed'?'朗读受限':'语音不可用')
-      timer=setTimeout(()=>fail('语音未启动'),3500)
+      utterance.volume=1
+      utterance.onstart=begin
+      utterance.onboundary=boundary
+      utterance.onend=()=>since==null?fail('语音未启动'):finish()
+      utterance.onerror=e=>e.error==='not-allowed'?fail('朗读受限',false):fail('语音不可用')
+      alarm=setTimeout(()=>fail('语音未启动'),3500)
+      if(synth.paused)synth.resume()
       synth.speak(utterance)
     }catch{fail('语音不可用')}
+  }
+  if(quiet||!words.length){
+    since=performance.now()
+    estimate()
+    alarm=setTimeout(finish,(text.length-offset)*interval)
+  }else{
+    try{
+      synth=window.speechSynthesis
+      if(!synth||!window.SpeechSynthesisUtterance)throw Error()
+      // 首次枚举可能为空或只列出了外语。无事件时再查一次，不能一直等。
+      synth.addEventListener?.('voiceschanged',voicesChanged)
+      alarm=setTimeout(()=>choose(true),1400)
+      choose(false)
+    }catch{fail('语音不可用',false)}
   }
   return stop
 }
@@ -134,7 +203,7 @@ const speaker='<path d="M3 9h4l5-4v14l-5-4H3Z"/>'
 const on=shape(speaker+'<path d="M16 9q3 3 0 6m3-9q6 6 0 12" fill="none"/>')
 const off=shape(speaker+'<path d="m16 10 5 5m0-5-5 5" fill="none"/>')
 
-window.createPlayer=({main,icon,lessons,entries})=>{
+window.createPlayer=({main,icon,toast,lessons,entries})=>{
   const root=document.documentElement
   const dock=document.createElement('section')
   dock.className='player'
@@ -144,6 +213,7 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   }
   dock.innerHTML=`<div class="player-top">
     <span class="player-status" role="status"></span>
+    ${button('retry','没声音？换个音色重试','没声音？')}
     ${button('back','上一节',icon('left',15)+'上节','ArrowLeft')}
     ${button('forward','下一节','下节'+icon('right',15),'ArrowRight')}
     ${button('exit','退出播放',icon('close',19),'Escape')}
@@ -161,7 +231,8 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   const rate=()=>boost?2:Number(speed.value)
   const cue=()=>cues[index]
   let session,article,cues=[],pages,page,index,offset,playback
-  let paused,muted,reason,boost,ended,marked
+  let paused,muted,reason,boost,ended,marked,starting,alternate,activeWord
+  const quiet=()=>muted||!!reason
   let frame,ownY,settling,gesture,holdTimer,swipe,turning,slide
   speed.value='1'
 
@@ -177,22 +248,25 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     if(cue().lab)return '试一试 · 上滑继续'
     if(ended)return '已读到最后'
     if(paused)return '已暂停'
-    if(boost)return '快读中 · 2×'
     if(reason)return reason+' · 静音中'
-    const last=cue().block===cues.at(-1).block
-    const hint=last&&pages[page+1]?'上滑换节':index===0?'上滑跳段':'长按 2×'
-    return (muted?'静音跟读':'朗读中')+' · '+hint
+    if(starting&&!muted)return '正在启动语音…'
+    if(boost)return muted?'静音跟读 · 2×':'快读中 · 2×'
+    return muted?'静音跟读':'朗读中'
   }
   function render(){
     const lab=cue()?.lab
     const label=message()
     if(status.textContent!==label)status.textContent=label
+    const last=cue()&&cue().block===cues.at(-1).block
+    status.dataset.hint=label==='朗读中'||label==='静音跟读'?
+      last&&pages[page+1]?'上滑换节':index===0?'上滑跳段':'长按 2×':''
     dock.classList.toggle('is-lab',!!lab)
     dock.classList.toggle('is-boost',boost)
     dock.classList.toggle('is-retry',!!reason)
     setButton('pause',lab?'继续阅读':ended?'重读本节':paused?'继续播放':'暂停',lab?play+'继续':paused?play:pauseIcon)
-    setButton('sound',muted?reason?'重试朗读':'开启声音':'静音',muted?off:on)
-    key('sound').setAttribute('aria-pressed',String(muted))
+    setButton('sound',reason?'重试朗读':muted?'开启声音':'静音',quiet()?off:on)
+    key('sound').setAttribute('aria-pressed',String(quiet()))
+    key('retry').hidden=!cue()||lab||paused||boost||quiet()||starting
     key('back').disabled=!cue()||page===0
     key('forward').disabled=!cue()||page===pages.length-1
     key('prev').disabled=!cue()||index===0
@@ -251,36 +325,76 @@ window.createPlayer=({main,icon,lessons,entries})=>{
   function unmark(){
     labSize.disconnect()
     CSS.highlights?.delete('read-along')
+    CSS.highlights?.delete('read-word')
+    marked?.querySelectorAll('.reading-cursor').forEach(el=>el.remove())
+    activeWord=null
     marked?.classList.remove('reading-now')
     marked=null
   }
+  function markWord(word,force=false){
+    if(!word||!force&&word.start===activeWord?.start&&word.end===activeWord.end)return
+    activeWord=word
+    const range=cue().rangeFor(word.start,word.end)
+    if(CSS.highlights){
+      const highlight=new Highlight(range)
+      highlight.priority=1
+      CSS.highlights.set('read-word',highlight)
+    }else{
+      // 老浏览器叠加不挡点击的色块，不拆开链接、粗体或原文节点。
+      marked.querySelectorAll('.reading-cursor').forEach(el=>el.remove())
+      const box=marked.getBoundingClientRect()
+      for(const rect of range.getClientRects()){
+        const cursor=document.createElement('span')
+        cursor.className='reading-cursor'
+        cursor.setAttribute('aria-hidden','true')
+        cursor.style.cssText=`left:${rect.left-box.left-marked.clientLeft}px;top:${rect.top-box.top-marked.clientTop}px;width:${rect.width}px;height:${rect.height}px`
+        marked.append(cursor)
+      }
+    }
+  }
   function highlight(){
     unmark()
-    marked=cue().el
+    const item=cue()
+    marked=item.el
     marked.classList.add('reading-now')
-    if(cue().lab)labSize.observe(marked)
-    if(cue().range&&CSS.highlights)CSS.highlights.set('read-along',new Highlight(cue().range))
+    if(item.lab)return labSize.observe(marked)
+    if(CSS.highlights)CSS.highlights.set('read-along',new Highlight(item.range))
+    item.words??=wordsOf(item.text)
+    markWord(item.words[0])
   }
   function silence(){
     if(playback)offset=playback.stop()
     playback=null
   }
-  function speak(){
+  function speak(retried=false){
     if(!cue()||paused||cue().lab||settling)return
+    // 重新发声从高亮词首接读。静音计时则保留小数进度，避免反复改速卡在同一个词。
+    if(!quiet()&&offset>0&&activeWord)offset=activeWord.start
     // 部分引擎在 speak 返回前就报错，静音接手后不能被旧句的返回值覆盖。
     const current=playback={}
-    current.stop=narrate(cue().text,offset,rate(),muted,()=>{
-      playback=null
-      if(index+1<cues.length)seek(index+1)
-      else if(pages[page+1])turn(1)
-      else{ended=paused=true;render()}
-    },(message,at)=>{
-      playback=null
-      offset=at
-      muted=true
-      reason=message
-      render()
-      speak()
+    current.stop=narrate(cue(),offset,rate(),{
+      quiet:quiet(),alternate,starting,word:markWord,
+      started(){if(starting){starting=false;render()}},
+      done(){
+        playback=null
+        if(index+1<cues.length)seek(index+1)
+        else if(pages[page+1])turn(1)
+        else{ended=paused=true;render()}
+      },
+      failed(message,at,retry){
+        playback=null
+        offset=at
+        if(retry&&!retried){
+          alternate=!alternate
+          starting=true
+          render()
+          return speak(true)
+        }
+        reason=message
+        starting=false
+        render()
+        speak()
+      }
     })
   }
   function seek(i,manual=false){
@@ -340,9 +454,14 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     const action=e.target.closest('button')?.dataset.play
     if(action==='exit')exit()
     if(action==='pause')toggle()
-    if(action==='sound'){
-      muted=!muted
+    if(action==='sound'||action==='retry'){
+      if(action==='retry'){
+        alternate=!alternate
+        toast('请同时检查设备音量和静音开关')
+      }
+      muted=action==='sound'&&!quiet()
       reason=''
+      starting=!muted
       changeSpeed()
     }
     if(action==='prev'||action==='next')step(action==='prev'?-1:1)
@@ -496,7 +615,8 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     if(session)return
     session=new AbortController()
     const listen=(target,event,fn,passive=true)=>target.addEventListener(event,fn,{passive,signal:session.signal})
-    paused=muted=boost=ended=false
+    paused=muted=boost=ended=alternate=false
+    starting=true
     reason=''
     document.body.append(dock)
     root.classList.add('playing')
@@ -526,6 +646,7 @@ window.createPlayer=({main,icon,lessons,entries})=>{
     listen(window,'resize',()=>{
       if(!cue())return
       layout()
+      if(!CSS.highlights)markWord(activeWord,true)
       if(!settling&&!gesture&&!paused)center(true)
     })
   }

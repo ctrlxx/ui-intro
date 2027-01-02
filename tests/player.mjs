@@ -8,26 +8,33 @@ const root=new URL('../',import.meta.url)
 const web='http://book.test/ui-intro/'
 const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{channel:'chrome'})
 const button=name=>'[data-play="'+name+'"]'
+const word=page=>page.evaluate(()=>CSS.highlights.get('read-word')?.values().next().value.toString())
 
 function fakeSpeech(){
-  const synth={
-    calls:[],mode:'normal',overlap:false,
+  const synth=Object.assign(new EventTarget(),{
+    calls:[],mode:'normal',overlap:false,gestures:[],paused:false,
     getVoices(){
+      if(this.mode==='empty')return []
       if(this.mode==='local')return [{lang:'zh-CN',localService:false},{lang:'zh-TW',localService:true}]
       return this.mode==='english'?[{lang:'en-US'}]:[{lang:'en-US'},{lang:'zh-TW'},{lang:'zh-CN',localService:true}]
     },
+    resume(){this.paused=false},
     speak(u){
       if(this.active)this.overlap=true
       this.active=u
+      this.gestures.push({text:u.text,event:window.event?.type})
+      if(!u.text.trim())return
       this.calls.push(u)
       if(this.mode==='blocked')return u.onerror({error:'not-allowed'})
-      if(this.mode==='stalled')return
+      if(this.mode==='broken'&&u.voice?.lang==='zh-CN')return u.onerror({error:'voice-unavailable'})
+      if(this.mode==='silent')return u.onend()
+      if(this.mode==='stalled'||this.paused)return
       u.onstart()
     },
     cancel(){
       const previous=this.active
       this.active=null
-      previous?.onerror({error:'interrupted'})
+      previous?.onerror?.({error:'interrupted'})
     },
     end(){
       const current=this.active
@@ -43,7 +50,7 @@ function fakeSpeech(){
         old.onend()
       }
     }
-  }
+  })
   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class {constructor(text){this.text=text}}})
   Object.defineProperty(window,'speechSynthesis',{value:synth,configurable:true})
 }
@@ -106,6 +113,9 @@ async function speech(offline){
   const title=await p.innerText('article h1')
   assert.equal(await current(),title)
   assert.equal(await highlighted(),title)
+  assert.equal(await word(p),'UI')
+  assert.equal(await p.evaluate(()=>speechSynthesis.gestures[0].event),'click')
+  assert.equal(await p.evaluate(()=>speechSynthesis.active.volume),1)
   assert.equal(await p.evaluate(()=>speechSynthesis.active.voice.lang),'zh-CN')
   assert(await p.isDisabled(button('back'))&&await p.isDisabled(button('prev')))
   await p.evaluate(()=>{
@@ -114,20 +124,30 @@ async function speech(offline){
     speechSynthesis.late()
   })
   assert.equal(await current(),undefined)
+  assert.equal(await word(p),'UE','词界含标点时只标出单词，暂停后保留原词')
   assert.equal(await p.getAttribute(button('pause'),'aria-label'),'继续播放')
   await key('pause')
   assert.equal(await current(),title.slice(5))
+  await p.evaluate(()=>{
+    const u=speechSynthesis.active
+    u.onboundary({name:'word',charIndex:5,charLength:0})
+    u.onboundary({name:'sentence',charIndex:0,charLength:u.text.length})
+    u.onboundary({name:'word',charIndex:97})
+  })
+  assert.equal(await word(p),'哪里','接读的词界使用句中偏移，忽略句界和越界事件')
   await p.evaluate(()=>speechSynthesis.end())
   assert.equal(await current(),'欢迎来到星星面包房。')
+  assert.equal(await word(p),'欢迎')
   await p.evaluate(()=>speechSynthesis.end())
   const sentence=await current()
   await p.evaluate(()=>speechSynthesis.active.onboundary({charIndex:4,charLength:2}))
   await p.selectOption('.player select','1.5')
   assert.equal(await p.evaluate(()=>speechSynthesis.active.rate),1.5)
   assert.equal(await current(),sentence.slice(4))
+  assert.equal(await word(p),'分钟')
   await key('sound')
   assert.equal(await current(),undefined)
-  await p.waitForTimeout(380)
+  await p.waitForFunction(()=>CSS.highlights.get('read-word').values().next().value.toString()==='想')
   await key('sound')
   assert((await current()).length<sentence.length-4&&sentence.endsWith(await current()))
   assert.equal(await highlighted(),sentence)
@@ -136,6 +156,7 @@ async function speech(offline){
   assert.equal(await current(),spoken)
   await p.evaluate(()=>{while(speechSynthesis.active)speechSynthesis.end()})
   assert(await p.isVisible('figure.reading-now'))
+  assert.equal(await word(p),undefined)
   const aligned=()=>p.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect()
     const box=rect('article>figure')
@@ -165,6 +186,7 @@ async function speech(offline){
   await p.evaluate(()=>speechSynthesis.late())
   assert.equal(await p.locator('.reading-now,.player').count(),0)
   assert.equal(await highlighted(),undefined)
+  assert.equal(await word(p),undefined)
   assert.equal(await current(),undefined)
   assert.equal(await p.evaluate(()=>document.activeElement.matches('.listen')),true)
   assert.match(await p.innerText('.lv-msg'),/下单成功/)
@@ -202,8 +224,10 @@ async function quiet(){
   await key('pause')
   const text=()=>p.evaluate(()=>CSS.highlights.get('read-along').values().next().value.toString())
   const before=await text()
+  const frozen=await word(p)
   await p.waitForTimeout(900)
   assert.equal(await text(),before)
+  assert.equal(await word(p),frozen)
   await p.evaluate(()=>speechSynthesis.mode='local')
   await key('sound')
   assert(!await p.evaluate(()=>speechSynthesis.active))
@@ -219,10 +243,10 @@ async function quiet(){
   await p.waitForSelector('.intro.reading-now')
   await p.evaluate(()=>speechSynthesis.mode='english')
   await key('sound')
-  assert.match(await p.innerText('.player-status'),/无中文语音/)
+  await p.waitForFunction(()=>document.querySelector('.player-status').textContent.includes('无中文语音'))
   await p.evaluate(()=>speechSynthesis.mode='stalled')
   await key('sound')
-  await p.waitForFunction(()=>document.querySelector('.player-status').textContent.includes('语音未启动'))
+  await p.waitForFunction(()=>document.querySelector('.player-status').textContent.includes('语音未启动'),null,{timeout:9000})
   await p.evaluate(()=>speechSynthesis.late())
   assert.equal(await p.getAttribute(button('sound'),'aria-pressed'),'true')
   await key('exit')
@@ -245,6 +269,7 @@ async function loading(){
   missing('fail')
   await p.waitForSelector('#notice.show')
   assert(!await p.locator('.player').count())
+  assert(!await p.evaluate(()=>speechSynthesis.active))
   const late=hold('player.js')
   await p.click('.listen')
   await p.evaluate(()=>location.hash='chapters')
@@ -313,6 +338,7 @@ async function gestures(offline){
   await p.waitForSelector('.words section:first-child h2.reading-now')
   await p.waitForTimeout(350)
   assert.equal(await p.evaluate(()=>speechSynthesis.active.text),'看得见、碰得到的部分')
+  assert(await p.evaluate(()=>document.querySelector('h2.reading-now').contains(CSS.highlights.get('read-word').values().next().value.startContainer)))
   await swipe(25,509,105)
   await p.waitForSelector('.words section:nth-child(2) .reading-now')
   await p.waitForTimeout(350)
@@ -330,6 +356,7 @@ async function gestures(offline){
     // 拖动时旧声音立即停止，要等手指离开、滚动停稳后才有新的朗读。
     if(end==='Move')await p.waitForFunction(()=>speechSynthesis.active?.rate===1.25)
     assert.equal(await rate(),1.25)
+    assert(await p.evaluate(()=>speechSynthesis.active.text.includes(CSS.highlights.get('read-word').values().next().value.toString())))
     assert.equal(await p.evaluate(()=>location.hash),'#1-1')
   }
   await p.evaluate(()=>location.hash='7-6')
@@ -395,6 +422,7 @@ async function gestures(offline){
   assert.equal(await p.evaluate(()=>location.hash),'#insight/squash-and-stretch')
   assert.equal(await p.inputValue('.player select'),'1.25')
   await key('exit')
+  assert.equal(await word(p),undefined)
   await swipe(10,600,210)
   assert(await p.evaluate(()=>scrollY>0&&!speechSynthesis.active))
   await close()
@@ -424,6 +452,7 @@ async function completeBook(){
           if(location.hash!=='#'+id||q('.player-status').textContent.includes('最后'))return labs
           if(q('figure.reading-now')){
             if(speechSynthesis.active)return '图解处未停音'
+            if(CSS.highlights.has('read-word'))return '图解处仍有词高亮'
             labs++
             if(id==='14-6'){
               q('.ag-maker fieldset button').click()
@@ -436,6 +465,9 @@ async function completeBook(){
           }else{
             const range=CSS.highlights.get('read-along')?.values().next().value
             if(!range||range.toString()!==speechSynthesis.active?.text)return '句子与高亮不符'
+            const word=CSS.highlights.get('read-word')?.values().next().value
+            if(!word||!word.toString().trim()||!range.isPointInRange(word.startContainer,word.startOffset)
+              ||!range.isPointInRange(word.endContainer,word.endOffset))return '当前词不在句内'
             const box=range.getBoundingClientRect()
             if(box.top<top||box.bottom>bottom)return '焦点被遮挡'
             speechSynthesis.end()
