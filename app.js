@@ -510,7 +510,8 @@ function offerPlayer(){
       // 等脚本或音色会离开点击栈。此时先用空白激活合成器，立即清空，不占用正文队列。
       try{
         const synth=window.speechSynthesis
-        if(synth&&!synth.speaking&&!synth.pending&&(load||!synth.getVoices().length)){
+        if(synth&&!synth.speaking&&!synth.pending&&
+          (load||!synth.getVoices().some(v=>/^(zh|cmn)(-|_|$)/i.test(v.lang)))){
           const wake=new SpeechSynthesisUtterance(' ')
           wake.lang='zh-CN'
           synth.speak(wake)
@@ -518,7 +519,7 @@ function offerPlayer(){
         }
       }catch{} // 语音不可用时仍可打开静音跟读。
       if(load)await Promise.all(['player.css','player.js'].map(loadResource))
-      if(!button.isConnected||panel.open)return
+      if(!button.isConnected||panel.open||document.hidden)return
       player??=window.createPlayer({main,icon,toast,lessons:classes.map(l=>l.id),entries:insightIndex.map(([id])=>'insight/'+id)})
       player.start()
     }catch{

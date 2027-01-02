@@ -68,7 +68,8 @@ let segmenter
 function wordsOf(text){
   if(typeof Intl.Segmenter==='function'){
     segmenter??=new Intl.Segmenter('zh-CN',{granularity:'word'})
-    return Array.from(segmenter.segment(text)).filter(w=>w.isWordLike)
+    // 有的引擎把标点前的汉字也标为 isWordLike=false，例如「项目，入口。」。
+    return Array.from(segmenter.segment(text)).filter(w=>/[\p{L}\p{N}]/u.test(w.segment))
       .map(w=>({start:w.index,end:w.index+w.segment.length}))
   }
   return Array.from(text.matchAll(/[\p{Script=Latin}\p{N}]+|\p{L}/gu),m=>({start:m.index,end:m.index+m[0].length}))
@@ -78,6 +79,9 @@ function wordsOf(text){
 function boundaryWord({text,words},first,e){
   const start=first+e.charIndex
   if(e.name==='sentence'||!Number.isInteger(e.charIndex)||e.charIndex<0||start>=text.length)return
+  const token=words.find(w=>w.start<=start&&start<w.end)
+  // 逐字回调也显示所在的词。若是从词中接读，保留引擎实际给出的起点。
+  if(e.charLength===1&&token&&token.start>=first)return token
   if(Number.isInteger(e.charLength)&&e.charLength>0&&start+e.charLength<=text.length){
     const part=text.slice(start,start+e.charLength)
     const body=part.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,'')
@@ -85,7 +89,7 @@ function boundaryWord({text,words},first,e){
     const at=start+part.indexOf(body)
     if(words.length<2||at>words[0].start||at+body.length<words.at(-1).end)return {start:at,end:at+body.length}
   }
-  return words.find(w=>w.start<=start&&start<w.end)
+  return token
 }
 
 function chineseVoices(synth){
@@ -96,7 +100,7 @@ function chineseVoices(synth){
 }
 
 // 同一时刻只有一个有效的短句。语音边界优先，缺失时按词首计时，不逐帧改写正文。
-function narrate(item,offset,rate,{quiet,alternate,starting,word,started,done,failed}){
+function narrate(item,offset,rate,{quiet,alternate,waitForVoices,word,started,done,failed}){
   const {text,words}=item
   const first=Math.floor(offset)
   const interval=Math.max(205,850/text.length)/rate
@@ -158,7 +162,7 @@ function narrate(item,offset,rate,{quiet,alternate,starting,word,started,done,fa
     if(!live||utterance)return
     try{
       const {listed,choices}=chineseVoices(synth)
-      if(!choices.length&&!timeout&&(listed||starting))return
+      if(!choices.length&&!timeout&&(listed||waitForVoices))return
       clearTimeout(alarm)
       synth.removeEventListener?.('voiceschanged',voicesChanged)
       if(listed&&!choices.length)return fail('无中文语音',false)
@@ -171,7 +175,12 @@ function narrate(item,offset,rate,{quiet,alternate,starting,word,started,done,fa
       utterance.volume=1
       utterance.onstart=begin
       utterance.onboundary=boundary
-      utterance.onend=()=>since==null?fail('语音未启动'):finish()
+      // 有的服务没有报错，直接用零时长结束。避免无声地跳过整段。
+      const requested=performance.now()
+      utterance.onend=e=>{
+        if(since==null||e?.elapsedTime===0&&performance.now()-requested<80)fail('语音未启动')
+        else finish()
+      }
       utterance.onerror=e=>e.error==='not-allowed'?fail('朗读受限',false):fail('语音不可用')
       alarm=setTimeout(()=>fail('语音未启动'),3500)
       if(synth.paused)synth.resume()
@@ -205,6 +214,7 @@ const off=shape(speaker+'<path d="m16 10 5 5m0-5-5 5" fill="none"/>')
 
 window.createPlayer=({main,icon,toast,lessons,entries})=>{
   const root=document.documentElement
+  const highlights=window.Highlight&&CSS.highlights
   const dock=document.createElement('section')
   dock.className='player'
   dock.setAttribute('aria-label','跟读播放器')
@@ -231,7 +241,7 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
   const rate=()=>boost?2:Number(speed.value)
   const cue=()=>cues[index]
   let session,article,cues=[],pages,page,index,offset,playback
-  let paused,muted,reason,boost,ended,marked,starting,alternate,activeWord
+  let paused,muted,reason,boost,ended,marked,starting,alternate,activeWord,firstRequest
   const quiet=()=>muted||!!reason
   let frame,ownY,settling,gesture,holdTimer,swipe,turning,slide
   speed.value='1'
@@ -257,16 +267,17 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
     const lab=cue()?.lab
     const label=message()
     if(status.textContent!==label)status.textContent=label
-    const last=cue()&&cue().block===cues.at(-1).block
-    status.dataset.hint=label==='朗读中'||label==='静音跟读'?
-      last&&pages[page+1]?'上滑换节':index===0?'上滑跳段':'长按 2×':''
+    const reading=cue()&&!lab&&!paused&&!boost&&!reason&&!starting
+    const last=reading&&cue().block===cues.at(-1).block
+    const hint=last&&pages[page+1]?'上滑换节':index===0?'上滑跳段':'长按 2×'
+    status.dataset.hint=reading?hint:''
     dock.classList.toggle('is-lab',!!lab)
     dock.classList.toggle('is-boost',boost)
     dock.classList.toggle('is-retry',!!reason)
     setButton('pause',lab?'继续阅读':ended?'重读本节':paused?'继续播放':'暂停',lab?play+'继续':paused?play:pauseIcon)
     setButton('sound',reason?'重试朗读':muted?'开启声音':'静音',quiet()?off:on)
     key('sound').setAttribute('aria-pressed',String(quiet()))
-    key('retry').hidden=!cue()||lab||paused||boost||quiet()||starting
+    key('retry').hidden=!reading||muted
     key('back').disabled=!cue()||page===0
     key('forward').disabled=!cue()||page===pages.length-1
     key('prev').disabled=!cue()||index===0
@@ -324,9 +335,9 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
   })
   function unmark(){
     labSize.disconnect()
-    CSS.highlights?.delete('read-along')
-    CSS.highlights?.delete('read-word')
-    marked?.querySelectorAll('.reading-cursor').forEach(el=>el.remove())
+    highlights?.delete('read-along')
+    highlights?.delete('read-word')
+    if(!highlights)marked?.querySelectorAll('.reading-cursor').forEach(el=>el.remove())
     activeWord=null
     marked?.classList.remove('reading-now')
     marked=null
@@ -335,10 +346,10 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
     if(!word||!force&&word.start===activeWord?.start&&word.end===activeWord.end)return
     activeWord=word
     const range=cue().rangeFor(word.start,word.end)
-    if(CSS.highlights){
+    if(highlights){
       const highlight=new Highlight(range)
       highlight.priority=1
-      CSS.highlights.set('read-word',highlight)
+      highlights.set('read-word',highlight)
     }else{
       // 老浏览器叠加不挡点击的色块，不拆开链接、粗体或原文节点。
       marked.querySelectorAll('.reading-cursor').forEach(el=>el.remove())
@@ -358,7 +369,7 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
     marked=item.el
     marked.classList.add('reading-now')
     if(item.lab)return labSize.observe(marked)
-    if(CSS.highlights)CSS.highlights.set('read-along',new Highlight(item.range))
+    if(highlights)highlights.set('read-along',new Highlight(item.range))
     item.words??=wordsOf(item.text)
     markWord(item.words[0])
   }
@@ -370,10 +381,13 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
     if(!cue()||paused||cue().lab||settling)return
     // 重新发声从高亮词首接读。静音计时则保留小数进度，避免反复改速卡在同一个词。
     if(!quiet()&&offset>0&&activeWord)offset=activeWord.start
+    // 永远不列出音色的设备只等一次。之后点重试或开声要在手势内直接按语言发声。
+    const waitForVoices=firstRequest
+    if(!quiet())firstRequest=false
     // 部分引擎在 speak 返回前就报错，静音接手后不能被旧句的返回值覆盖。
     const current=playback={}
     current.stop=narrate(cue(),offset,rate(),{
-      quiet:quiet(),alternate,starting,word:markWord,
+      quiet:quiet(),alternate,waitForVoices,word:markWord,
       started(){if(starting){starting=false;render()}},
       done(){
         playback=null
@@ -459,6 +473,7 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
         alternate=!alternate
         toast('请同时检查设备音量和静音开关')
       }
+      if(reason)alternate=false
       muted=action==='sound'&&!quiet()
       reason=''
       starting=!muted
@@ -616,7 +631,7 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
     session=new AbortController()
     const listen=(target,event,fn,passive=true)=>target.addEventListener(event,fn,{passive,signal:session.signal})
     paused=muted=boost=ended=alternate=false
-    starting=true
+    starting=firstRequest=true
     reason=''
     document.body.append(dock)
     root.classList.add('playing')
@@ -646,7 +661,7 @@ window.createPlayer=({main,icon,toast,lessons,entries})=>{
     listen(window,'resize',()=>{
       if(!cue())return
       layout()
-      if(!CSS.highlights)markWord(activeWord,true)
+      if(!highlights)markWord(activeWord,true)
       if(!settling&&!gesture&&!paused)center(true)
     })
   }
