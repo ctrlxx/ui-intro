@@ -501,12 +501,26 @@ function offerPlayer(){
   button.innerHTML='<span aria-hidden="true">▶</span> 播放'
   button.title='从这里开始朗读'
   $('.tools').prepend(button)
+  // 在按下或键盘聚焦时开始枚举音色。真正点击前不发声，也不取播放器资源。
+  button.onpointerdown=button.onfocus=()=>{try{window.speechSynthesis?.getVoices()}catch{}}
   button.onclick=async()=>{
     button.disabled=true
     try{
-      if($('#book-sources'))await Promise.all(['player.css','player.js'].map(loadResource))
-      if(!button.isConnected||panel.open)return
-      player??=window.createPlayer({main,icon,lessons:classes.map(l=>l.id),entries:insightIndex.map(([id])=>'insight/'+id)})
+      const load=!player&&$('#book-sources')
+      // 等脚本或音色会离开点击栈。此时先用空白激活合成器，立即清空，不占用正文队列。
+      try{
+        const synth=window.speechSynthesis
+        if(synth&&!synth.speaking&&!synth.pending&&
+          (load||!synth.getVoices().some(v=>/^(zh|cmn)(-|_|$)/i.test(v.lang)))){
+          const wake=new SpeechSynthesisUtterance(' ')
+          wake.lang='zh-CN'
+          synth.speak(wake)
+          synth.cancel()
+        }
+      }catch{} // 语音不可用时仍可打开静音跟读。
+      if(load)await Promise.all(['player.css','player.js'].map(loadResource))
+      if(!button.isConnected||panel.open||document.hidden)return
+      player??=window.createPlayer({main,icon,toast,lessons:classes.map(l=>l.id),entries:insightIndex.map(([id])=>'insight/'+id)})
       player.start()
     }catch{
       player?.exit()
