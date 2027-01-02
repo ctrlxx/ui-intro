@@ -180,6 +180,32 @@ async function motion(offline){
   console.log((offline?'断网单文件':'网页')+' · 轻触、日月位置、途中反向、减少动态效果与跟随系统记忆通过')
 }
 
+async function activeTransitions(offline){
+  const {page:p,go,close}=await open(1280,offline)
+  await go('1-3')
+  await p.getByText('拉回原位',{exact:true}).waitFor()
+  const result=await p.evaluate(async()=>{
+    const price=document.querySelector('.lv-rack span')
+    const notice=document.querySelector('#notice')
+    const toggle=document.querySelector('#bar .theme-switch')
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    await frame()
+    await frame()
+    Array.from(document.querySelectorAll('#demo button')).find(b=>b.textContent.trim()==='拉回原位').click()
+    document.querySelector('.mark').click()
+    const running=[price,notice].map(el=>el.getAnimations().find(a=>a.transitionProperty==='transform'))
+    const ends=running.map(a=>a.finished.then(()=>a.playState,()=>'cancelled'))
+    await frame()
+    await frame()
+    toggle.click()
+    return Promise.all(ends)
+  })
+  assert.deepEqual(result,['finished','finished'],'价签和收藏提示应自然结束')
+  await p.waitForSelector('#notice:not(.show)',{state:'attached'})
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#notice')).opacity==='0')
+  await close()
+}
+
 async function animationIsolation(offline){
   const {page:p,go,close}=await open(1280,offline)
   await go('home')
@@ -346,6 +372,7 @@ async function noStorage(offline){
 try{
   await loading()
   for(const offline of [false,true]){
+    await activeTransitions(offline)
     await animationIsolation(offline)
     await motion(offline)
     for(const width of [1280,320])await reading(width,offline)
